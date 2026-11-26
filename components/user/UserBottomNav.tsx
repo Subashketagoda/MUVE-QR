@@ -17,7 +17,7 @@ export const UserBottomNav: React.FC = () => {
   ]
 
   return (
-    <nav className="fixed bottom-0 left-0 right-0 z-50 pointer-events-none">
+    <nav className="fixed lg:absolute bottom-0 left-0 right-0 z-50 pointer-events-none">
       <div
         className="max-w-md mx-auto px-4 pt-1 pointer-events-auto"
         style={{ paddingBottom: 'max(env(safe-area-inset-bottom, 0px), 0.75rem)' }}

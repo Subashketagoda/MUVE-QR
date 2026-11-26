@@ -606,8 +606,8 @@ export function LockScreenNotificationManager() {
           1. RICH EMERGENCY INCIDENT POPUP MODAL (When a report arrives)
           ============================================================ */}
       {incomingAlert && parsedReport && (
-        <div className="fixed inset-0 z-50 bg-black/80 backdrop-blur-md flex items-center justify-center p-4 animate-in fade-in duration-200">
-          <div className="relative w-full max-w-sm rounded-[32px] bg-gradient-to-b from-[#0F1E36] via-[#091527] to-[#040B14] border-2 border-rose-500/80 shadow-[0_0_60px_rgba(244,63,94,0.35)] overflow-hidden text-white animate-in zoom-in-95 duration-200">
+        <div className="fixed inset-0 z-50 bg-black/80 backdrop-blur-md flex items-center justify-center p-4 overflow-y-auto animate-in fade-in duration-200">
+          <div className="relative w-full max-w-sm max-h-[90dvh] overflow-y-auto overscroll-contain rounded-[32px] bg-gradient-to-b from-[#0F1E36] via-[#091527] to-[#040B14] border-2 border-rose-500/80 shadow-[0_0_60px_rgba(244,63,94,0.35)] text-white animate-in zoom-in-95 duration-200 my-auto">
             {/* Top Red Glow Accent & Pulsing Light */}
             <div className="absolute top-0 left-0 right-0 h-1.5 bg-gradient-to-r from-rose-500 via-amber-400 to-rose-500 animate-pulse" />
 

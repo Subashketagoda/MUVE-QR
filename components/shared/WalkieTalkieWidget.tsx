@@ -862,6 +862,7 @@ export function WalkieTalkieWidget({
                   ? 'bg-gradient-to-b from-rose-600 via-rose-700 to-red-950 text-white scale-95 ring-8 ring-rose-500/50 shadow-[0_0_50px_rgba(239,68,68,0.8)]'
                   : 'bg-gradient-to-b from-slate-800 via-slate-900 to-[#072B3B] text-slate-100 hover:from-slate-700 hover:to-slate-900 border-4 border-slate-700/80 active:scale-95 shadow-[0_15px_40px_rgba(0,0,0,0.6)]'
               }`}
+              style={{ touchAction: 'none' }}
             >
               {/* Outer Grooved Ring */}
               <div className="absolute inset-2 rounded-full border border-white/10 pointer-events-none" />

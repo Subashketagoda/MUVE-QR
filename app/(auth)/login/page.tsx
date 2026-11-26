@@ -46,12 +46,14 @@ export default function LoginPage() {
   }
 
   return (
-    <div className="min-h-screen bg-[#072B3B] flex flex-col justify-center items-center p-4 relative overflow-hidden select-none">
+    <div className="min-h-screen min-h-dvh bg-[#072B3B] flex flex-col items-center p-4 py-8 relative overflow-x-clip overflow-y-auto select-none">
       {/* Background Subtle Glowing Accents */}
-      <div className="absolute top-1/4 left-1/2 -translate-x-1/2 -translate-y-1/2 w-[500px] h-[500px] bg-blue-600/10 rounded-full blur-3xl pointer-events-none" />
-      <div className="absolute bottom-10 right-10 w-[300px] h-[300px] bg-[#D4FC04]/5 rounded-full blur-2xl pointer-events-none" />
+      <div className="fixed inset-0 pointer-events-none overflow-hidden z-0">
+        <div className="absolute top-1/4 left-1/2 -translate-x-1/2 -translate-y-1/2 w-[500px] h-[500px] bg-blue-600/10 rounded-full blur-3xl" />
+        <div className="absolute bottom-10 right-10 w-[300px] h-[300px] bg-[#D4FC04]/5 rounded-full blur-2xl" />
+      </div>
 
-      <div className="w-full max-w-md z-10">
+      <div className="w-full max-w-md z-10 my-auto">
         {/* Header Branding */}
         <div className="text-center mb-8">
           <div className="flex justify-center mb-3">

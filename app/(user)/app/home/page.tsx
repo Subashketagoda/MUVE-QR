@@ -991,7 +991,7 @@ export default function UserHomePage() {
       {/* 🚨 TACTICAL FULL-SCREEN SOS PANIC OVERLAY */}
       {/* ============================================================ */}
       {sosActive && (
-        <div className="fixed inset-0 z-50 bg-gradient-to-b from-rose-950 via-red-950 to-black text-white flex flex-col justify-between p-6 animate-in fade-in duration-200">
+        <div className="fixed inset-0 z-50 bg-gradient-to-b from-rose-950 via-red-950 to-black text-white flex flex-col justify-between p-6 overflow-y-auto overscroll-contain animate-in fade-in duration-200">
           {/* Strobe background flashing animation */}
           <div className="absolute inset-0 bg-red-600/15 pointer-events-none animate-pulse" />
 
