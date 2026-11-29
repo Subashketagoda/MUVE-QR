@@ -24,6 +24,7 @@ import {
   Layers,
   Activity,
   Zap,
+  Tv,
 } from 'lucide-react'
 import { toast } from 'sonner'
 import { supabase } from '@/lib/supabase/client'
@@ -280,45 +281,56 @@ export default function AdminPerformancePage() {
           TOP TV LEADERBOARD COMMAND BAR (Large & High Contrast)
           ============================================================ */}
       <div
-        className={`p-5 lg:p-7 rounded-3xl border transition-all ${
+        className={`relative overflow-hidden p-5 lg:p-7 rounded-3xl border transition-all ${
           newScanFlash
             ? 'bg-gradient-to-r from-blue-900 via-indigo-900 to-slate-900 border-[#D4FC04] shadow-2xl shadow-[#D4FC04]/20'
-            : 'bg-gradient-to-r from-slate-950 via-slate-900 to-[#0A1628] border-slate-800 shadow-2xl'
+            : 'bg-gradient-to-r from-[#050D1A] via-[#0A1628] to-[#0F2040] border-slate-800/90 shadow-2xl'
         } text-white flex flex-col xl:flex-row xl:items-center justify-between gap-5`}
       >
+        <div
+          className="absolute inset-0 opacity-[0.06] pointer-events-none"
+          style={{
+            backgroundImage: 'radial-gradient(rgba(255,255,255,0.8) 1px, transparent 1px)',
+            backgroundSize: '22px 22px',
+          }}
+        />
         {/* Left Title & Live Pulse */}
-        <div className="flex items-start sm:items-center gap-4">
-          <div className="w-14 h-14 rounded-2xl bg-[#D4FC04] text-slate-950 flex items-center justify-center font-black shadow-lg shadow-[#D4FC04]/30 flex-shrink-0">
-            <Trophy className="w-8 h-8" />
+        <div className="relative z-10 flex items-start sm:items-center gap-4">
+          <div className="w-14 h-14 rounded-2xl bg-[#D4FC04] text-slate-950 flex items-center justify-center font-black shadow-lg shadow-[#D4FC04]/25 flex-shrink-0">
+            <Trophy className="w-7 h-7" />
           </div>
 
           <div>
-            <div className="flex flex-wrap items-center gap-2.5 mb-1">
-              <span className="px-3 py-1 rounded-full text-xs font-black uppercase tracking-wider bg-emerald-500/20 text-emerald-300 border border-emerald-500/40 flex items-center gap-2">
-                <span className="w-2.5 h-2.5 rounded-full bg-emerald-400 animate-ping" />
+            <div className="flex flex-wrap items-center gap-2.5 mb-1.5">
+              <span className="px-3 py-1 rounded-full text-[11px] font-black uppercase tracking-wider bg-emerald-500/15 text-emerald-300 border border-emerald-500/40 flex items-center gap-2">
+                <span className="w-2 h-2 rounded-full bg-emerald-400 animate-ping" />
                 LIVE REAL-TIME FEED
               </span>
 
               {/* Live Digital Clock */}
-              <div className="px-3 py-1 rounded-full text-xs font-mono font-bold bg-slate-800/90 text-[#D4FC04] border border-slate-700 flex items-center gap-1.5 shadow-inner">
+              <div
+                className={`px-3.5 py-1 rounded-full font-mono font-extrabold bg-slate-900/90 text-[#D4FC04] border border-slate-700/80 flex items-center gap-2 shadow-inner tabular-nums ${
+                  isTvMode ? 'text-sm sm:text-base' : 'text-xs'
+                }`}
+              >
                 <Clock className="w-3.5 h-3.5 text-[#D4FC04]" />
                 <span>{currentTime || '10:00:00 PM'}</span>
               </div>
             </div>
 
-            <h1 className="text-2xl sm:text-3xl lg:text-4xl font-black tracking-tight text-white flex items-center gap-3">
+            <h1 className="text-2xl sm:text-3xl lg:text-4xl font-black tracking-tight text-white">
               STAFF PATROL LEADERBOARD
             </h1>
             <p className="text-slate-400 text-xs sm:text-sm mt-0.5 font-medium">
-              Real-time staff patrol rankings, perimeter inspection velocity & checkpoint coverage
+              Real-time patrol rankings, inspection velocity &amp; perimeter checkpoint coverage
             </p>
           </div>
         </div>
 
         {/* Right Controls: Timeframe Pills & TV Screen Controls */}
-        <div className="flex flex-wrap items-center gap-3">
+        <div className="relative z-10 flex flex-wrap items-center gap-2.5">
           {/* Timeframe Selector Pills */}
-          <div className="bg-slate-900/90 p-1.5 rounded-2xl border border-slate-700/80 flex items-center gap-1 shadow-inner">
+          <div className="bg-slate-900/90 p-1 rounded-2xl border border-slate-700/80 flex items-center gap-1 shadow-inner">
             {(
               [
                 { id: 'today', label: 'Today' },
@@ -330,7 +342,7 @@ export default function AdminPerformancePage() {
               <button
                 key={t.id}
                 onClick={() => setTimeframe(t.id)}
-                className={`px-3.5 py-2 text-xs sm:text-sm font-bold rounded-xl transition-all ${
+                className={`px-3.5 py-2 text-xs sm:text-sm font-bold rounded-xl transition-all cursor-pointer ${
                   timeframe === t.id
                     ? 'bg-[#D4FC04] text-slate-950 shadow-md font-black'
                     : 'text-slate-400 hover:text-white hover:bg-slate-800'
@@ -344,9 +356,9 @@ export default function AdminPerformancePage() {
           {/* Sound Toggle */}
           <button
             onClick={() => setSoundEnabled(!soundEnabled)}
-            className={`p-2.5 rounded-2xl border transition-all text-xs font-bold flex items-center gap-1.5 ${
+            className={`p-2.5 rounded-xl border transition-all text-xs font-bold flex items-center gap-1.5 cursor-pointer ${
               soundEnabled
-                ? 'bg-slate-800 border-slate-700 text-emerald-400 hover:bg-slate-700'
+                ? 'bg-slate-800/90 border-slate-700 text-emerald-400 hover:bg-slate-700'
                 : 'bg-slate-900 border-slate-800 text-slate-500 hover:text-slate-400'
             }`}
             title={soundEnabled ? 'Chime sound enabled' : 'Sound muted'}
@@ -358,7 +370,7 @@ export default function AdminPerformancePage() {
           <button
             onClick={() => fetchPerformance(false)}
             disabled={loading}
-            className="p-2.5 bg-slate-800 hover:bg-slate-700 border border-slate-700 text-slate-300 hover:text-white rounded-2xl transition-all"
+            className="p-2.5 bg-slate-800/90 hover:bg-slate-700 border border-slate-700 text-slate-300 hover:text-white rounded-xl transition-all cursor-pointer"
             title="Refresh now"
           >
             <RefreshCw className={`w-4 h-4 ${loading ? 'animate-spin text-blue-400' : ''}`} />
@@ -367,22 +379,77 @@ export default function AdminPerformancePage() {
           {/* Fullscreen TV Mode Toggle */}
           <button
             onClick={toggleFullscreen}
-            className="flex items-center gap-2 px-4 py-2.5 bg-blue-600 hover:bg-blue-500 text-white rounded-2xl text-xs sm:text-sm font-black shadow-lg shadow-blue-600/30 transition-all cursor-pointer"
+            className="flex items-center gap-2 px-4 py-2.5 bg-blue-600 hover:bg-blue-500 text-white rounded-xl text-xs sm:text-sm font-black shadow-lg shadow-blue-600/30 transition-all cursor-pointer active:scale-95"
           >
-            {isTvMode ? <Minimize2 className="w-4 h-4" /> : <Maximize2 className="w-4 h-4" />}
-            <span>{isTvMode ? 'Exit TV Mode' : '📺 TV Mode'}</span>
+            {isTvMode ? <Minimize2 className="w-4 h-4" /> : <Tv className="w-4 h-4" />}
+            <span>{isTvMode ? 'Exit TV Mode' : 'TV Mode'}</span>
           </button>
 
           {/* CSV Export */}
-          <button
-            onClick={exportPerformanceCSV}
-            className="p-2.5 bg-slate-800 hover:bg-slate-700 border border-slate-700 text-slate-300 hover:text-white rounded-2xl transition-all"
-            title="Export CSV"
-          >
-            <Download className="w-4 h-4" />
-          </button>
+          {!isTvMode && (
+            <button
+              onClick={exportPerformanceCSV}
+              className="p-2.5 bg-slate-800/90 hover:bg-slate-700 border border-slate-700 text-slate-300 hover:text-white rounded-xl transition-all cursor-pointer"
+              title="Export CSV"
+            >
+              <Download className="w-4 h-4" />
+            </button>
+          )}
         </div>
       </div>
+
+      {/* ============================================================
+          TV LIVE TELEMETRY STRIP (Visible in Fullscreen TV Mode)
+          ============================================================ */}
+      {isTvMode && (
+        <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
+          <div className="bg-[#0A1628] border border-slate-800 rounded-2xl px-5 py-4 flex items-center justify-between">
+            <div>
+              <p className="text-[11px] font-bold uppercase tracking-wider text-slate-400">Total Scans</p>
+              <p className="text-3xl font-black text-[#D4FC04] tabular-nums mt-0.5">{kpis.totalScans}</p>
+            </div>
+            <div className="w-11 h-11 rounded-2xl bg-[#D4FC04]/10 border border-[#D4FC04]/30 text-[#D4FC04] flex items-center justify-center">
+              <Zap className="w-5 h-5" />
+            </div>
+          </div>
+
+          <div className="bg-[#0A1628] border border-slate-800 rounded-2xl px-5 py-4 flex items-center justify-between">
+            <div>
+              <p className="text-[11px] font-bold uppercase tracking-wider text-slate-400">Checkpoints Covered</p>
+              <p className="text-3xl font-black text-white tabular-nums mt-0.5">
+                {kpis.checkpointsCoveredCount}
+                <span className="text-base text-slate-400 font-bold"> / {kpis.totalCheckpoints}</span>
+              </p>
+            </div>
+            <div className="w-11 h-11 rounded-2xl bg-blue-500/15 border border-blue-500/30 text-blue-400 flex items-center justify-center">
+              <MapPin className="w-5 h-5" />
+            </div>
+          </div>
+
+          <div className="bg-[#0A1628] border border-slate-800 rounded-2xl px-5 py-4 flex items-center justify-between">
+            <div>
+              <p className="text-[11px] font-bold uppercase tracking-wider text-slate-400">Compliance Score</p>
+              <p className="text-3xl font-black text-emerald-400 tabular-nums mt-0.5">{kpis.complianceScore}%</p>
+            </div>
+            <div className="w-11 h-11 rounded-2xl bg-emerald-500/15 border border-emerald-500/30 text-emerald-400 flex items-center justify-center">
+              <ShieldCheck className="w-5 h-5" />
+            </div>
+          </div>
+
+          <div className="bg-[#0A1628] border border-slate-800 rounded-2xl px-5 py-4 flex items-center justify-between">
+            <div>
+              <p className="text-[11px] font-bold uppercase tracking-wider text-slate-400">Active Patrols</p>
+              <p className="text-3xl font-black text-white tabular-nums mt-0.5">
+                {officers.filter((o: any) => o.total_scans > 0).length}
+                <span className="text-base text-slate-400 font-bold"> / {officers.length}</span>
+              </p>
+            </div>
+            <div className="w-11 h-11 rounded-2xl bg-blue-500/15 border border-blue-500/30 text-blue-400 flex items-center justify-center">
+              <Users className="w-5 h-5" />
+            </div>
+          </div>
+        </div>
+      )}
 
       {/* ============================================================
           SECTION 1: THE PODIUM SHOWCASE (TOP 3 CHAMPIONS)
@@ -396,9 +463,9 @@ export default function AdminPerformancePage() {
             <div className="flex items-center justify-between mb-4">
               <span className="flex items-center gap-2 px-3 py-1 rounded-xl bg-slate-800 text-slate-200 border border-slate-600 text-xs font-black uppercase tracking-wider">
                 <Medal className="w-4 h-4 text-slate-300" />
-                #2 Rank · Runner Up
+                #2 Runner Up
               </span>
-              <span className="text-2xl font-black text-slate-400">🥈 2nd</span>
+              <span className="text-xl font-black text-slate-400 tabular-nums">2ND</span>
             </div>
 
             {top2 ? (
@@ -463,9 +530,9 @@ export default function AdminPerformancePage() {
             <div className="flex items-center justify-between mb-4">
               <span className="flex items-center gap-2 px-3.5 py-1.5 rounded-xl bg-[#D4FC04] text-slate-950 font-black text-xs uppercase tracking-wider shadow-md shadow-[#D4FC04]/30">
                 <Crown className="w-4 h-4 fill-slate-950" />
-                #1 STAFF PATROL LEADER
+                #1 PATROL LEADER
               </span>
-              <span className="text-3xl font-black text-[#D4FC04]">👑 1st</span>
+              <span className="text-2xl font-black text-[#D4FC04] tabular-nums">1ST</span>
             </div>
 
             {top1 ? (
@@ -527,9 +594,9 @@ export default function AdminPerformancePage() {
             <div className="flex items-center justify-between mb-4">
               <span className="flex items-center gap-2 px-3 py-1 rounded-xl bg-slate-800 text-amber-200 border border-amber-800/40 text-xs font-black uppercase tracking-wider">
                 <Medal className="w-4 h-4 text-amber-500" />
-                #3 Rank · Third Place
+                #3 Third Place
               </span>
-              <span className="text-2xl font-black text-amber-500">🥉 3rd</span>
+              <span className="text-xl font-black text-amber-500 tabular-nums">3RD</span>
             </div>
 
             {top3 ? (
@@ -696,8 +763,12 @@ export default function AdminPerformancePage() {
                       </td>
 
                       {/* Total Scans Verified */}
-                      <td className="py-5 px-6 text-center">
-                        <span className="text-xl lg:text-2xl font-black text-[#D4FC04]">
+                      <td className="py-5 px-6 text-center tabular-nums">
+                        <span
+                          className={`text-xl lg:text-2xl font-black ${
+                            isTvMode ? 'text-[#D4FC04]' : 'text-blue-600'
+                          }`}
+                        >
                           {officer.total_scans}
                         </span>
                         <span className="block text-[10px] text-slate-400 uppercase font-bold tracking-wider">
@@ -708,13 +779,21 @@ export default function AdminPerformancePage() {
                       {/* Checkpoint Coverage Bar */}
                       <td className="py-5 px-6">
                         <div className="w-44 space-y-1.5">
-                          <div className="flex justify-between text-xs font-bold">
-                            <span className="text-slate-300">{officer.distinct_checkpoints} of {kpis.totalCheckpoints} Points</span>
-                            <span className="text-blue-400">{officer.coverage_pct}%</span>
+                          <div className="flex justify-between text-xs font-bold tabular-nums">
+                            <span className={isTvMode ? 'text-slate-300' : 'text-slate-600'}>
+                              {officer.distinct_checkpoints} of {kpis.totalCheckpoints} Points
+                            </span>
+                            <span className={isTvMode ? 'text-blue-400' : 'text-blue-600'}>
+                              {officer.coverage_pct}%
+                            </span>
                           </div>
-                          <div className="w-full bg-slate-800 h-2.5 rounded-full overflow-hidden">
+                          <div
+                            className={`w-full h-2.5 rounded-full overflow-hidden ${
+                              isTvMode ? 'bg-slate-800' : 'bg-slate-200'
+                            }`}
+                          >
                             <div
-                              className="h-full bg-gradient-to-r from-blue-500 to-indigo-500 rounded-full"
+                              className="h-full bg-gradient-to-r from-blue-500 to-indigo-500 rounded-full transition-all duration-500"
                               style={{ width: `${officer.coverage_pct}%` }}
                             />
                           </div>
@@ -722,7 +801,7 @@ export default function AdminPerformancePage() {
                       </td>
 
                       {/* Coverage Rate % */}
-                      <td className="py-5 px-6 text-center font-black text-base">
+                      <td className="py-5 px-6 text-center font-black text-base tabular-nums">
                         {officer.coverage_pct}%
                       </td>
 
@@ -753,8 +832,12 @@ export default function AdminPerformancePage() {
                         <span
                           className={`inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-black ${
                             officer.total_scans > 0
-                              ? 'bg-emerald-500/20 text-emerald-300 border border-emerald-500/40'
-                              : 'bg-slate-800 text-slate-400'
+                              ? isTvMode
+                                ? 'bg-emerald-500/20 text-emerald-300 border border-emerald-500/40'
+                                : 'bg-emerald-50 text-emerald-700 border border-emerald-200'
+                              : isTvMode
+                              ? 'bg-slate-800 text-slate-400'
+                              : 'bg-slate-100 text-slate-500'
                           }`}
                         >
                           {officer.total_scans > 0 ? (
@@ -773,10 +856,16 @@ export default function AdminPerformancePage() {
                         <span
                           className={`px-3 py-1 rounded-xl text-xs font-black ${
                             officer.total_scans >= 10
-                              ? 'bg-[#D4FC04]/20 text-[#D4FC04] border border-[#D4FC04]/40'
+                              ? isTvMode
+                                ? 'bg-[#D4FC04]/20 text-[#D4FC04] border border-[#D4FC04]/40'
+                                : 'bg-amber-50 text-amber-700 border border-amber-200'
                               : officer.total_scans > 0
-                              ? 'bg-blue-500/20 text-blue-300 border border-blue-500/40'
-                              : 'bg-slate-800 text-slate-500'
+                              ? isTvMode
+                                ? 'bg-blue-500/20 text-blue-300 border border-blue-500/40'
+                                : 'bg-blue-50 text-blue-700 border border-blue-200'
+                              : isTvMode
+                              ? 'bg-slate-800 text-slate-500'
+                              : 'bg-slate-100 text-slate-500'
                           }`}
                         >
                           {officer.rating}
