@@ -16,6 +16,7 @@ import {
   Clock,
   QrCode,
   History,
+  Upload,
 } from 'lucide-react'
 import { UserRow } from '@/types/database'
 import { toast } from 'sonner'
@@ -23,6 +24,7 @@ import { toast } from 'sonner'
 export default function UsersPage() {
   const [users, setUsers] = useState<UserRow[]>([])
   const [loading, setLoading] = useState(true)
+  const [syncing, setSyncing] = useState(false)
   const [search, setSearch] = useState('')
 
   // Modal State
@@ -58,6 +60,24 @@ export default function UsersPage() {
       toast.error('Failed to fetch users')
     } finally {
       setLoading(false)
+    }
+  }
+
+  const handleSyncStaffUsers = async () => {
+    setSyncing(true)
+    try {
+      const res = await fetch('/api/users/sync-staff', { method: 'POST' })
+      const json = await res.json()
+      if (!res.ok || !json.success) {
+        toast.error(json.message || 'Failed to upload staff users')
+        return
+      }
+      toast.success(json.message || 'Staff users uploaded')
+      fetchUsers()
+    } catch (e) {
+      toast.error('Error uploading staff users')
+    } finally {
+      setSyncing(false)
     }
   }
 
@@ -210,10 +230,20 @@ export default function UsersPage() {
             Manage user accounts, roles, access permissions, and activity metrics
           </p>
         </div>
-        <button onClick={handleOpenCreateModal} className="btn btn-primary btn-sm">
-          <UserPlus className="w-4 h-4" />
-          Create User
-        </button>
+        <div className="flex items-center gap-2">
+          <button
+            onClick={handleSyncStaffUsers}
+            disabled={syncing}
+            className="btn btn-secondary btn-sm"
+          >
+            <Upload className="w-4 h-4" />
+            {syncing ? 'Uploading...' : 'Upload Staff Users'}
+          </button>
+          <button onClick={handleOpenCreateModal} className="btn btn-primary btn-sm">
+            <UserPlus className="w-4 h-4" />
+            Create User
+          </button>
+        </div>
       </div>
 
       {/* Search Bar */}
