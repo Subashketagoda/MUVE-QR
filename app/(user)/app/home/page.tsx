@@ -362,7 +362,14 @@ export default function UserHomePage() {
         className="bg-gradient-to-b from-[#051824] via-[#072B3B] to-[#0a384d] text-white p-6 rounded-b-[32px] shadow-xl relative overflow-hidden"
         style={{ paddingTop: 'max(calc(env(safe-area-inset-top, 0px) + 0.85rem), 3rem)' }}
       >
-        {/* Background glow orb */}
+        {/* Background glow orb + subtle dot texture */}
+        <div
+          className="absolute inset-0 opacity-[0.06] pointer-events-none"
+          style={{
+            backgroundImage: 'radial-gradient(rgba(255,255,255,0.85) 1px, transparent 1px)',
+            backgroundSize: '20px 20px',
+          }}
+        />
         <div className="absolute top-0 right-0 w-48 h-48 bg-[#D4FC04]/10 rounded-full blur-3xl pointer-events-none" />
         <div className="absolute bottom-0 left-0 w-40 h-40 bg-blue-500/10 rounded-full blur-2xl pointer-events-none" />
 

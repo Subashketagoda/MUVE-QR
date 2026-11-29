@@ -4,12 +4,13 @@ import React, { useState } from 'react'
 import { useRouter } from 'next/navigation'
 import { Logo } from '@/components/shared/Logo'
 import { toast } from 'sonner'
-import { LogIn, ArrowRight, Phone, Lock } from 'lucide-react'
+import { LogIn, ArrowRight, Phone, Lock, Eye, EyeOff } from 'lucide-react'
 
 export default function LoginPage() {
   const router = useRouter()
   const [phone, setPhone] = useState('')
   const [password, setPassword] = useState('')
+  const [showPassword, setShowPassword] = useState(false)
   const [loading, setLoading] = useState(false)
 
   const handleLogin = async (e: React.FormEvent) => {
@@ -47,29 +48,38 @@ export default function LoginPage() {
 
   return (
     <div className="min-h-screen min-h-dvh bg-[#072B3B] flex flex-col items-center p-4 py-8 relative overflow-x-clip overflow-y-auto select-none">
-      {/* Background Subtle Glowing Accents */}
+      {/* Background Subtle Glowing Accents + Dot Grid */}
       <div className="fixed inset-0 pointer-events-none overflow-hidden z-0">
-        <div className="absolute top-1/4 left-1/2 -translate-x-1/2 -translate-y-1/2 w-[500px] h-[500px] bg-blue-600/10 rounded-full blur-3xl" />
-        <div className="absolute bottom-10 right-10 w-[300px] h-[300px] bg-[#D4FC04]/5 rounded-full blur-2xl" />
+        <div
+          className="absolute inset-0 opacity-[0.07]"
+          style={{
+            backgroundImage: 'radial-gradient(rgba(255,255,255,0.8) 1px, transparent 1px)',
+            backgroundSize: '24px 24px',
+          }}
+        />
+        <div className="absolute top-1/4 left-1/2 -translate-x-1/2 -translate-y-1/2 w-[520px] h-[520px] bg-blue-600/15 rounded-full blur-3xl" />
+        <div className="absolute bottom-10 right-10 w-[320px] h-[320px] bg-[#D4FC04]/5 rounded-full blur-2xl" />
       </div>
 
-      <div className="w-full max-w-md z-10 my-auto">
+      <div className="w-full max-w-[420px] z-10 my-auto">
         {/* Header Branding */}
-        <div className="text-center mb-8">
+        <div className="text-center mb-7">
           <div className="flex justify-center mb-3">
             <Logo size="lg" showSubtitle={true} subtitleText="QR SYSTEM" />
           </div>
-          <p className="text-sm font-semibold tracking-widest text-[#D4FC04] uppercase mt-2">
+          <p className="text-[11px] font-bold tracking-[0.22em] text-[#D4FC04] uppercase mt-2">
             SCAN • TRACK • MOVE FORWARD
           </p>
         </div>
 
         {/* Login Card */}
-        <div className="bg-white/95 backdrop-blur-md rounded-2xl p-6 sm:p-8 shadow-2xl border border-white/20">
-          <h2 className="text-2xl font-black text-slate-900 mb-1 tracking-tight">Sign In</h2>
-          <p className="text-slate-500 text-xs sm:text-sm mb-6">
-            Enter your mobile phone number and password to access MUVE QR
-          </p>
+        <div className="bg-white/95 backdrop-blur-xl rounded-2xl p-6 sm:p-8 shadow-[0_25px_60px_-15px_rgba(0,0,0,0.5)] border border-white/25">
+          <div className="mb-6">
+            <h2 className="text-2xl font-black text-slate-900 tracking-tight">Sign In</h2>
+            <p className="text-slate-500 text-xs sm:text-sm mt-1">
+              Enter your mobile number and password to continue
+            </p>
+          </div>
 
           <form onSubmit={handleLogin} className="space-y-4">
             <div>
@@ -83,7 +93,7 @@ export default function LoginPage() {
                 value={phone}
                 onChange={(e) => setPhone(e.target.value)}
                 placeholder="e.g. 077 111 1111"
-                className="input text-slate-900 font-medium"
+                className="input text-slate-900 font-medium h-11"
                 autoComplete="tel"
               />
             </div>
@@ -93,15 +103,25 @@ export default function LoginPage() {
                 <Lock className="w-3.5 h-3.5 text-blue-600" />
                 Password
               </label>
-              <input
-                type="password"
-                required
-                value={password}
-                onChange={(e) => setPassword(e.target.value)}
-                placeholder="••••••••"
-                className="input text-slate-900"
-                autoComplete="current-password"
-              />
+              <div className="relative">
+                <input
+                  type={showPassword ? 'text' : 'password'}
+                  required
+                  value={password}
+                  onChange={(e) => setPassword(e.target.value)}
+                  placeholder="••••••••"
+                  className="input text-slate-900 h-11 pr-11"
+                  autoComplete="current-password"
+                />
+                <button
+                  type="button"
+                  onClick={() => setShowPassword(!showPassword)}
+                  className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600 p-1 rounded-md transition"
+                  aria-label={showPassword ? 'Hide password' : 'Show password'}
+                >
+                  {showPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
+                </button>
+              </div>
             </div>
 
             <button

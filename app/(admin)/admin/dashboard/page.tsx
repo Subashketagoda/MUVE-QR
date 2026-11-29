@@ -115,51 +115,63 @@ export default function AdminDashboardPage() {
       {/* 6 Stat Cards Grid */}
       <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-6 gap-4">
         <div className="stat-card">
-          <div className="flex items-center justify-between text-slate-500 mb-2">
-            <span className="text-xs font-semibold uppercase tracking-wider">Total Users</span>
-            <Users className="w-4 h-4 text-blue-600" />
+          <div className="flex items-center justify-between mb-3">
+            <span className="text-[11px] font-semibold uppercase tracking-wider text-slate-500">Total Users</span>
+            <div className="w-8 h-8 rounded-xl bg-blue-50 text-blue-600 flex items-center justify-center">
+              <Users className="w-4 h-4" />
+            </div>
           </div>
-          <p className="text-2xl font-bold text-slate-900">{stats.totalUsers}</p>
+          <p className="text-3xl font-extrabold text-slate-900 tracking-tight tabular-nums">{stats.totalUsers}</p>
         </div>
 
         <div className="stat-card">
-          <div className="flex items-center justify-between text-slate-500 mb-2">
-            <span className="text-xs font-semibold uppercase tracking-wider">Active Users</span>
-            <UserCheck className="w-4 h-4 text-emerald-600" />
+          <div className="flex items-center justify-between mb-3">
+            <span className="text-[11px] font-semibold uppercase tracking-wider text-slate-500">Active Users</span>
+            <div className="w-8 h-8 rounded-xl bg-emerald-50 text-emerald-600 flex items-center justify-center">
+              <UserCheck className="w-4 h-4" />
+            </div>
           </div>
-          <p className="text-2xl font-bold text-slate-900">{stats.activeUsers}</p>
+          <p className="text-3xl font-extrabold text-slate-900 tracking-tight tabular-nums">{stats.activeUsers}</p>
         </div>
 
         <div className="stat-card">
-          <div className="flex items-center justify-between text-slate-500 mb-2">
-            <span className="text-xs font-semibold uppercase tracking-wider">QR Codes</span>
-            <QrCode className="w-4 h-4 text-purple-600" />
+          <div className="flex items-center justify-between mb-3">
+            <span className="text-[11px] font-semibold uppercase tracking-wider text-slate-500">QR Codes</span>
+            <div className="w-8 h-8 rounded-xl bg-purple-50 text-purple-600 flex items-center justify-center">
+              <QrCode className="w-4 h-4" />
+            </div>
           </div>
-          <p className="text-2xl font-bold text-slate-900">{stats.totalQRCodes}</p>
+          <p className="text-3xl font-extrabold text-slate-900 tracking-tight tabular-nums">{stats.totalQRCodes}</p>
         </div>
 
         <div className="stat-card">
-          <div className="flex items-center justify-between text-slate-500 mb-2">
-            <span className="text-xs font-semibold uppercase tracking-wider">Scans Today</span>
-            <CalendarCheck className="w-4 h-4 text-blue-500" />
+          <div className="flex items-center justify-between mb-3">
+            <span className="text-[11px] font-semibold uppercase tracking-wider text-slate-500">Scans Today</span>
+            <div className="w-8 h-8 rounded-xl bg-blue-50 text-blue-500 flex items-center justify-center">
+              <CalendarCheck className="w-4 h-4" />
+            </div>
           </div>
-          <p className="text-2xl font-bold text-slate-900">{stats.scansToday}</p>
+          <p className="text-3xl font-extrabold text-slate-900 tracking-tight tabular-nums">{stats.scansToday}</p>
         </div>
 
         <div className="stat-card">
-          <div className="flex items-center justify-between text-slate-500 mb-2">
-            <span className="text-xs font-semibold uppercase tracking-wider">This Week</span>
-            <TrendingUp className="w-4 h-4 text-indigo-600" />
+          <div className="flex items-center justify-between mb-3">
+            <span className="text-[11px] font-semibold uppercase tracking-wider text-slate-500">This Week</span>
+            <div className="w-8 h-8 rounded-xl bg-indigo-50 text-indigo-600 flex items-center justify-center">
+              <TrendingUp className="w-4 h-4" />
+            </div>
           </div>
-          <p className="text-2xl font-bold text-slate-900">{stats.scansThisWeek}</p>
+          <p className="text-3xl font-extrabold text-slate-900 tracking-tight tabular-nums">{stats.scansThisWeek}</p>
         </div>
 
         <div className="stat-card">
-          <div className="flex items-center justify-between text-slate-500 mb-2">
-            <span className="text-xs font-semibold uppercase tracking-wider">This Month</span>
-            <Clock className="w-4 h-4 text-amber-500" />
+          <div className="flex items-center justify-between mb-3">
+            <span className="text-[11px] font-semibold uppercase tracking-wider text-slate-500">This Month</span>
+            <div className="w-8 h-8 rounded-xl bg-amber-50 text-amber-500 flex items-center justify-center">
+              <Clock className="w-4 h-4" />
+            </div>
           </div>
-          <p className="text-2xl font-bold text-slate-900">{stats.scansThisMonth}</p>
+          <p className="text-3xl font-extrabold text-slate-900 tracking-tight tabular-nums">{stats.scansThisMonth}</p>
         </div>
       </div>
 

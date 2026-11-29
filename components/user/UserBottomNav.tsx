@@ -21,7 +21,7 @@ export const UserBottomNav: React.FC = () => {
         className="max-w-md mx-auto px-4 pt-1 pointer-events-auto"
         style={{ paddingBottom: 'max(env(safe-area-inset-bottom, 0px), 0.75rem)' }}
       >
-        <div className="bg-white/95 backdrop-blur-xl border border-slate-200/90 shadow-[0_-8px_30px_rgba(0,0,0,0.12)] rounded-3xl px-4 h-16 flex items-center justify-around relative">
+        <div className="bg-white/95 backdrop-blur-xl border border-slate-200/90 shadow-[0_-10px_35px_rgba(15,23,42,0.12)] rounded-[26px] px-4 h-16 flex items-center justify-around relative">
           {navItems.map((item) => {
             const Icon = item.icon
             const isActive = pathname === item.href
