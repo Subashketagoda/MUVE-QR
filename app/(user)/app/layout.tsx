@@ -24,7 +24,7 @@ export default function UserAppLayout({ children }: { children: React.ReactNode 
         <LockScreenNotificationManager />
 
         {/* Scrollable App Viewport */}
-        <main className="flex-1 pb-28 lg:min-h-0 lg:overflow-y-auto lg:overscroll-contain">
+        <main className="flex-1 overflow-y-auto overscroll-contain pb-28 lg:min-h-0">
           {children}
         </main>
 

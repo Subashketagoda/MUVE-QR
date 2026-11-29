@@ -67,7 +67,7 @@ export function LockScreenNotificationManager() {
 
   // 3. Trigger Lock Screen Native Notification
   const triggerLockScreenNotification = useCallback(
-    (title: string, message: string, url = '/app/tasks', tag = 'muve-report-alert') => {
+    (title: string, message: string, url = '/app/home', tag = 'muve-report-alert') => {
       // Play audio and vibrate immediately
       playAlertSound()
       vibratePhone()
@@ -244,88 +244,8 @@ export function LockScreenNotificationManager() {
     }
     navigator.serviceWorker?.addEventListener('message', onSwMessage)
 
-    // 📻 Realtime Walkie-Talkie Radio Listener Across All App Pages
-    const handleIncomingRadio = (tx: any) => {
-      if (typeof window === 'undefined' || !tx) return
-      // If currently on dedicated walkie-talkie page, let WalkieTalkieWidget handle playback
-      if (window.location.pathname.includes('/walkie-talkie')) return
-
-      let myId = ''
-      try {
-        const saved = localStorage.getItem('muve_user')
-        if (saved) myId = JSON.parse(saved).id || ''
-      } catch {}
-
-      if (tx.sender_id === myId) return
-
-      soundEngine.unlockAudio()
-      soundEngine.playIncomingTransmissionAlert()
-      if ('vibrate' in navigator) {
-        navigator.vibrate([100, 60, 100])
-      }
-
-      toast.info(`📻 [${tx.sender_callsign}] Radio: ${tx.code_text || 'Incoming Voice...'}`, {
-        duration: 5000,
-        action: {
-          label: 'OPEN RADIO',
-          onClick: () => {
-            window.location.href = window.location.pathname.startsWith('/admin')
-              ? '/admin/walkie-talkie'
-              : '/app/walkie-talkie'
-          },
-        },
-      })
-
-      if (tx.audio_base64) {
-        setTimeout(() => {
-          try {
-            const audio = new Audio(tx.audio_base64)
-            audio.volume = 0.9
-            audio.onended = () => {
-              soundEngine.playRogerBeep()
-            }
-            audio.play().catch(() => {})
-          } catch {}
-        }, 220)
-      } else if (tx.code_text && 'speechSynthesis' in window) {
-        setTimeout(() => {
-          try {
-            window.speechSynthesis.cancel()
-            const u = new SpeechSynthesisUtterance(`${tx.sender_callsign}: ${tx.code_text}`)
-            u.rate = 1.05
-            u.pitch = 0.95
-            u.onend = () => soundEngine.playRogerBeep()
-            window.speechSynthesis.speak(u)
-          } catch {}
-        }, 220)
-      }
-    }
-
-    let radioBc: BroadcastChannel | null = null
-    try {
-      if ('BroadcastChannel' in window) {
-        radioBc = new BroadcastChannel('muve_walkie_talkie_bus')
-        radioBc.onmessage = (event) => {
-          if (event.data?.type === 'NEW_TRANSMISSION' && event.data.transmission) {
-            handleIncomingRadio(event.data.transmission)
-          }
-        }
-      }
-    } catch {}
-
-    const radioSbChan = supabase.channel('muve_radio_global_ch1', {
-      config: { broadcast: { self: false } },
-    })
-    radioSbChan
-      .on('broadcast', { event: 'tx' }, ({ payload }) => {
-        if (payload) handleIncomingRadio(payload)
-      })
-      .subscribe()
-
     return () => {
       navigator.serviceWorker?.removeEventListener('message', onSwMessage)
-      if (radioBc) radioBc.close()
-      supabase.removeChannel(radioSbChan)
     }
   }, [subscribeToPush, playAlertSound, vibratePhone])
 
@@ -350,7 +270,7 @@ export function LockScreenNotificationManager() {
         triggerLockScreenNotification(
           '🔔 Lock Screen Alerts Active!',
           'You will now receive instant audible and lock-screen alerts for visitor reports.',
-          '/app/tasks',
+          '/app/home',
           'muve-welcome'
         )
         toast.success('Lock screen & sound alerts enabled successfully!')
@@ -369,7 +289,7 @@ export function LockScreenNotificationManager() {
       triggerLockScreenNotification(
         '🚨 TEST: [MAINTENANCE] 01st Floor - Ladies Washroom',
         'Visitor reported: Water leakage near sink (HIGH PRIORITY) — Lock Screen Test Alert',
-        '/app/tasks',
+        '/app/home',
         `test-${Date.now()}`
       )
     }, 1500)
@@ -417,7 +337,7 @@ export function LockScreenNotificationManager() {
       saveSeenIds()
 
       // Trigger lock screen notification, vibration, and loud audio
-      triggerLockScreenNotification(alert.title, alert.message, '/app/tasks', alertId)
+      triggerLockScreenNotification(alert.title, alert.message, '/app/home', alertId)
 
       // Set in-app floating emergency banner
       setIncomingAlert(alert)
@@ -709,15 +629,6 @@ export function LockScreenNotificationManager() {
                     <span>Mark as Resolved & Complete</span>
                   </button>
                 )}
-
-                <a
-                  href="/app/tasks"
-                  onClick={() => setIncomingAlert(null)}
-                  className="w-full py-2.5 px-4 rounded-xl bg-gradient-to-r from-[#D4FC04] via-lime-400 to-[#D4FC04] text-slate-950 font-black text-xs flex items-center justify-center gap-2 shadow-md shadow-[#D4FC04]/20 hover:brightness-105 active:scale-[0.98] transition cursor-pointer"
-                >
-                  <span>Open Task Checklist</span>
-                  <ArrowRight className="w-3.5 h-3.5" />
-                </a>
 
                 <button
                   onClick={() => setIncomingAlert(null)}

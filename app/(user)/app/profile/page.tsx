@@ -43,9 +43,10 @@ export default function UserProfilePage() {
 
   const handleLogout = () => {
     localStorage.removeItem('muve_user')
-    document.cookie = 'muve_session=; path=/; expires=Thu, 01 Jan 1970 00:00:01 GMT;'
+    document.cookie = 'muve_session=; path=/; expires=Thu, 01 Jan 1970 00:00:01 GMT; SameSite=Lax'
+    sessionStorage.clear()
     toast.success('Logged out successfully')
-    router.push('/login')
+    window.location.href = '/login'
   }
 
   const handleClearCache = () => {

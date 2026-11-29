@@ -70,6 +70,7 @@ export default function SettingsPage() {
       const json = await res.json()
       if (json.success) {
         toast.success('Organization settings saved successfully')
+        fetchSettings()
       } else {
         toast.error(json.message || 'Failed to save')
       }

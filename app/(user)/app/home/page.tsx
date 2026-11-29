@@ -17,9 +17,6 @@ import {
   Activity,
   ArrowUpRight,
   CheckCircle2,
-  CheckSquare,
-  Check,
-  Plus,
   Bell,
   BellRing,
   ShieldAlert,
@@ -27,11 +24,8 @@ import {
   VolumeX,
   PhoneCall,
   Siren,
-  Radio,
-  Mic,
   X,
 } from 'lucide-react'
-import { TodoRow } from '@/types/database'
 import { toast } from 'sonner'
 import { soundEngine } from '@/lib/sounds'
 
@@ -40,7 +34,6 @@ export default function UserHomePage() {
   const [scansToday, setScansToday] = useState(0)
   const [lastScan, setLastScan] = useState<any>(null)
   const [recentScans, setRecentScans] = useState<any[]>([])
-  const [todos, setTodos] = useState<TodoRow[]>([])
   const [checkpoints, setCheckpoints] = useState<any[]>([])
   const [loading, setLoading] = useState(true)
   const [sosActive, setSosActive] = useState(false)
@@ -67,35 +60,14 @@ export default function UserHomePage() {
     }
     setUser(currentUsr)
     fetchUserScans(currentUsr.id)
-    fetchUserTodos(currentUsr.id)
     fetchCheckpoints()
 
-    // BroadcastChannel sync across tabs
-    let bc: BroadcastChannel | null = null
-    try {
-      if (typeof window !== 'undefined' && 'BroadcastChannel' in window) {
-        bc = new BroadcastChannel('muve_todos_bus')
-        bc.onmessage = () => {
-          fetchUserTodos(currentUsr.id)
-          fetchCheckpoints()
-        }
-      }
-    } catch (e) {}
-
-    // Fast polling interval
-    const interval = setInterval(() => {
-      fetchUserTodos(currentUsr.id)
-    }, 3000)
-
     const onFocus = () => {
-      fetchUserTodos(currentUsr.id)
       fetchCheckpoints()
     }
     window.addEventListener('focus', onFocus)
 
     return () => {
-      clearInterval(interval)
-      if (bc) bc.close()
       window.removeEventListener('focus', onFocus)
     }
   }, [])
@@ -109,56 +81,6 @@ export default function UserHomePage() {
       }
     } catch (e) {
       console.warn('Error fetching checkpoints:', e)
-    }
-  }
-
-  const fetchUserTodos = async (userId: string) => {
-    try {
-      const res = await fetch(`/api/todos?userId=${userId}&t=${Date.now()}`, { cache: 'no-store' })
-      const data = await res.json()
-      if (data.success && Array.isArray(data.todos)) {
-        setTodos(data.todos.slice(0, 4))
-        localStorage.setItem('muve_local_todos', JSON.stringify(data.todos))
-      }
-    } catch (e) {
-      try {
-        const local = JSON.parse(localStorage.getItem('muve_local_todos') || '[]')
-        setTodos(local.slice(0, 4))
-      } catch (err) {}
-    }
-  }
-
-  const handleToggleTodo = async (todo: TodoRow) => {
-    const nextStatus = todo.status === 'completed' ? 'pending' : 'completed'
-    setTodos((prev) =>
-      prev.map((t) => (t.id === todo.id ? { ...t, status: nextStatus } : t))
-    )
-    try {
-      if (typeof window !== 'undefined' && 'BroadcastChannel' in window) {
-        const bc = new BroadcastChannel('muve_todos_bus')
-        bc.postMessage({ type: 'TODO_UPDATED' })
-        bc.close()
-      }
-    } catch (e) {}
-
-    try {
-      await fetch('/api/todos', {
-        method: 'PUT',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ id: todo.id, title: todo.title, status: nextStatus }),
-      })
-      if (nextStatus === 'completed') {
-        toast.success('Task marked as completed!')
-      } else {
-        toast.info('Task marked as pending')
-      }
-      if (typeof window !== 'undefined' && 'BroadcastChannel' in window) {
-        const bc = new BroadcastChannel('muve_todos_bus')
-        bc.postMessage({ type: 'TODO_UPDATED' })
-        bc.close()
-      }
-    } catch (e) {
-      console.error('Error updating todo:', e)
     }
   }
 
@@ -273,7 +195,7 @@ export default function UserHomePage() {
           type: 'SHOW_LOCKSCREEN_NOTIFICATION',
           title: '🚨 TEST REPORT: 01st Floor - Ladies Washroom',
           body: 'Visitor reported: Water leakage near sink (HIGH PRIORITY) — Lock Screen Alert Test',
-          data: { url: '/app/tasks' },
+          data: { url: '/app/home' },
         })
       }
       try {
@@ -407,14 +329,6 @@ export default function UserHomePage() {
   // -------------------------------------------------------------
   // Calculate Next Pending Checkpoint & Tour Progress
   // -------------------------------------------------------------
-  const pendingTodo = todos.find(
-    (t) =>
-      t.status === 'pending' &&
-      (t.assigned_by === 'Automated Patrol Dispatch' ||
-        t.title.includes('📍 Checkpoint') ||
-        t.title.includes('Checkpoint:'))
-  )
-
   const todayScannedLocations = new Set(
     recentScans
       .filter((s) => {
@@ -434,27 +348,12 @@ export default function UserHomePage() {
       !todayScannedLocations.has((cp.location_name || cp.name || '').toLowerCase().trim())
   )
 
-  const nextPendingPoint = pendingTodo
-    ? {
-        id: pendingTodo.id,
-        location_name: pendingTodo.title.replace(/^📍\s*(?:Checkpoint:\s*)?/, ''),
-        name: pendingTodo.title.replace(/^📍\s*(?:Checkpoint:\s*)?/, ''),
-        description: pendingTodo.description || 'Assigned patrol inspection checkpoint',
-        isTodo: true,
-      }
-    : unscannedCatalogPoints.length > 0
-    ? unscannedCatalogPoints[0]
-    : null
+  const nextPendingPoint = unscannedCatalogPoints.length > 0 ? unscannedCatalogPoints[0] : null
 
   const totalCheckpoints = Math.max(checkpoints.length, 1)
   const scannedCountToday = Math.min(scansToday, totalCheckpoints)
   const progressPct = Math.round((scannedCountToday / totalCheckpoints) * 100)
-  const otherPendingCount = Math.max(
-    (pendingTodo
-      ? todos.filter((t) => t.status === 'pending').length - 1
-      : unscannedCatalogPoints.length - 1),
-    0
-  )
+  const otherPendingCount = Math.max(unscannedCatalogPoints.length - 1, 0)
 
   return (
     <div className="space-y-5 pb-6">
@@ -476,15 +375,6 @@ export default function UserHomePage() {
                 <span className="w-2 h-2 rounded-full bg-emerald-400 animate-pulse" />
                 <span>Live Ready</span>
               </div>
-              {/* 📻 WALKIE-TALKIE PTT HEADER BUTTON */}
-              <Link
-                href="/app/walkie-talkie"
-                className="flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-slate-900/90 hover:bg-slate-800 border border-emerald-500/50 text-[11px] font-black uppercase tracking-wider text-emerald-300 active:scale-95 transition shadow-sm"
-                title="Open Walkie-Talkie (PTT Radio)"
-              >
-                <Radio className="w-3.5 h-3.5 text-[#D4FC04] animate-pulse" />
-                <span>PTT</span>
-              </Link>
               {/* 🚨 5-SEC HOLD SOS BUTTON */}
               <div className="relative select-none">
                 <button
@@ -643,8 +533,8 @@ export default function UserHomePage() {
                 <span className="text-slate-400">
                   + {otherPendingCount} more checkpoints in queue
                 </span>
-                <Link href="/app/tasks" className="text-amber-300 hover:underline font-bold flex items-center gap-0.5">
-                  <span>View Tour List</span>
+                <Link href="/app/scan" className="text-amber-300 hover:underline font-bold flex items-center gap-0.5">
+                  <span>Scan Next</span>
                   <ChevronRight className="w-3 h-3" />
                 </Link>
               </div>
@@ -697,41 +587,6 @@ export default function UserHomePage() {
           </div>
           <div className="w-8 h-8 rounded-full bg-white/10 flex items-center justify-center group-hover:translate-x-1 transition text-white">
             <ChevronRight className="w-4 h-4" />
-          </div>
-        </Link>
-
-        {/* 📻 TACTICAL WALKIE-TALKIE PTT RADIO CARD */}
-        <Link
-          href="/app/walkie-talkie"
-          className="relative overflow-hidden p-4 rounded-3xl bg-gradient-to-r from-[#0b1720] via-[#072430] to-[#09151c] text-white shadow-xl border-2 border-emerald-500/50 flex items-center justify-between active:scale-[0.98] transition group"
-        >
-          {/* Subtle glow effect */}
-          <div className="absolute -top-12 -right-12 w-36 h-36 bg-emerald-500/20 rounded-full blur-2xl pointer-events-none group-hover:bg-emerald-500/30 transition" />
-
-          <div className="flex items-center gap-3.5 relative z-10">
-            <div className="w-12 h-12 rounded-2xl bg-emerald-500/20 border border-emerald-400/40 text-[#D4FC04] flex items-center justify-center flex-shrink-0 group-hover:scale-105 transition shadow-lg">
-              <Radio className="w-6 h-6 animate-pulse" />
-            </div>
-            <div>
-              <div className="flex items-center gap-2">
-                <span className="text-[10px] font-black uppercase tracking-wider bg-emerald-500 text-slate-950 px-1.5 py-0.5 rounded font-mono">
-                  CH 01 LIVE
-                </span>
-                <span className="text-xs font-mono font-bold text-emerald-300">
-                  462.5625 MHz
-                </span>
-              </div>
-              <h4 className="text-base font-black text-white tracking-tight mt-0.5 flex items-center gap-1.5">
-                <span>WALKIE-TALKIE (PTT)</span>
-                <span className="text-xs text-[#D4FC04] font-mono">📻</span>
-              </h4>
-              <p className="text-[11px] text-slate-300">
-                Hold to talk • 2-way live voice with guards & dispatch
-              </p>
-            </div>
-          </div>
-          <div className="w-9 h-9 rounded-2xl bg-emerald-500/20 border border-emerald-400/40 flex items-center justify-center group-hover:translate-x-1 transition text-[#D4FC04] flex-shrink-0 relative z-10">
-            <Mic className="w-4 h-4" />
           </div>
         </Link>
 
@@ -830,94 +685,6 @@ export default function UserHomePage() {
           >
             Test Alert
           </button>
-        </div>
-
-        {/* User Daily Checklist / To-Do Card */}
-        <div className="bg-white rounded-2xl p-4 shadow-sm border border-slate-100 space-y-3">
-          <div className="flex items-center justify-between">
-            <div className="flex items-center gap-2">
-              <div className="w-7 h-7 rounded-lg bg-emerald-50 text-emerald-600 flex items-center justify-center">
-                <CheckSquare className="w-4 h-4" />
-              </div>
-              <div>
-                <h3 className="font-bold text-slate-900 text-xs">Daily Checklist & Tasks</h3>
-                <p className="text-[10px] text-slate-400">Admin verified inspection tasks</p>
-              </div>
-            </div>
-            <Link
-              href="/app/tasks"
-              className="text-[11px] font-bold text-blue-600 hover:text-blue-700 flex items-center gap-1 bg-blue-50 px-2 py-1 rounded-lg"
-            >
-              <span>Open List</span>
-              <ChevronRight className="w-3 h-3" />
-            </Link>
-          </div>
-
-          {todos.length === 0 ? (
-            <div className="p-3 bg-slate-50 rounded-xl text-center">
-              <p className="text-xs text-slate-500 font-medium">No tasks logged yet</p>
-              <Link
-                href="/app/tasks"
-                className="inline-flex items-center gap-1 text-[11px] font-bold text-blue-600 mt-1"
-              >
-                <Plus className="w-3 h-3 stroke-[3]" />
-                <span>Add first task</span>
-              </Link>
-            </div>
-          ) : (
-            <div className="space-y-2">
-              {todos.map((todo) => {
-                const isDone = todo.status === 'completed'
-                return (
-                  <div
-                    key={todo.id}
-                    onClick={() => handleToggleTodo(todo)}
-                    className="flex items-center justify-between gap-2 p-2.5 rounded-xl border border-slate-100 hover:bg-slate-50 transition cursor-pointer"
-                  >
-                    <div className="flex items-center gap-2.5 min-w-0">
-                      <div
-                        className={`w-5 h-5 rounded-md flex items-center justify-center transition flex-shrink-0 ${
-                          isDone
-                            ? 'bg-blue-600 text-white'
-                            : 'border-2 border-slate-300'
-                        }`}
-                      >
-                        {isDone && <Check className="w-3 h-3 stroke-[3]" />}
-                      </div>
-                      <div className="min-w-0">
-                        <div className="flex items-center gap-1.5">
-                          <span
-                            className={`text-xs font-semibold truncate ${
-                              isDone ? 'line-through text-slate-400' : 'text-slate-800'
-                            }`}
-                          >
-                            {todo.title}
-                          </span>
-                          {todo.assigned_by && (
-                            <span className="text-[9px] font-extrabold bg-blue-100 text-blue-700 px-1 py-0.2 rounded border border-blue-200 flex-shrink-0">
-                              Admin
-                            </span>
-                          )}
-                        </div>
-                      </div>
-                    </div>
-
-                    <div className="flex items-center gap-1.5 flex-shrink-0">
-                      {todo.admin_reviewed ? (
-                        <span className="text-[9px] font-extrabold bg-emerald-100 text-emerald-800 px-1.5 py-0.5 rounded">
-                          ✓ Admin Checked
-                        </span>
-                      ) : (
-                        <span className="text-[9px] font-semibold text-slate-400">
-                          {isDone ? 'Done' : 'Pending'}
-                        </span>
-                      )}
-                    </div>
-                  </div>
-                )
-              })}
-            </div>
-          )}
         </div>
 
         {/* Recent Scans Section */}

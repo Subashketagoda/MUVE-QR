@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { supabaseAdmin } from '@/lib/supabase/admin'
-import { INITIAL_USERS, INITIAL_AUDIT_LOGS } from '@/lib/demo-store'
+import { INITIAL_USERS, INITIAL_AUDIT_LOGS, DEMO_USER_PASSWORDS } from '@/lib/demo-store'
 import { UserRow } from '@/types/database'
 import { nanoid } from 'nanoid'
 
@@ -98,6 +98,9 @@ export async function POST(req: NextRequest) {
     }
 
     INITIAL_USERS.unshift(newUser)
+    if (password) {
+      DEMO_USER_PASSWORDS[newUser.id] = password
+    }
     INITIAL_AUDIT_LOGS.unshift({
       id: `audit_${nanoid(8)}`,
       admin_id: 'usr_admin_001',

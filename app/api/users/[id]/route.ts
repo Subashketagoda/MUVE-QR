@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { supabaseAdmin } from '@/lib/supabase/admin'
-import { INITIAL_USERS, INITIAL_AUDIT_LOGS } from '@/lib/demo-store'
+import { INITIAL_USERS, INITIAL_AUDIT_LOGS, DEMO_USER_PASSWORDS } from '@/lib/demo-store'
 import { nanoid } from 'nanoid'
 
 export async function PUT(req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
@@ -69,6 +69,9 @@ export async function PUT(req: NextRequest, { params }: { params: Promise<{ id: 
     }
 
     INITIAL_USERS[idx] = { ...INITIAL_USERS[idx], ...updatePayload }
+    if (password) {
+      DEMO_USER_PASSWORDS[id] = password
+    }
     const updated = INITIAL_USERS[idx]
 
     INITIAL_AUDIT_LOGS.unshift({

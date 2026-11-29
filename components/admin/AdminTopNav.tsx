@@ -95,7 +95,7 @@ export const AdminTopNav: React.FC<AdminTopNavProps> = ({ onMenuClick }) => {
             type: 'SHOW_LOCKSCREEN_NOTIFICATION',
             title,
             body: message,
-            data: { url: '/admin/todos' },
+            data: { url: '/admin/dashboard' },
           })
         } else {
           try {
@@ -270,9 +270,10 @@ export const AdminTopNav: React.FC<AdminTopNavProps> = ({ onMenuClick }) => {
 
   const handleLogout = () => {
     localStorage.removeItem('muve_user')
-    document.cookie = 'muve_session=; path=/; expires=Thu, 01 Jan 1970 00:00:01 GMT;'
+    document.cookie = 'muve_session=; path=/; expires=Thu, 01 Jan 1970 00:00:01 GMT; SameSite=Lax'
+    sessionStorage.clear()
     toast.success('Logged out successfully')
-    router.push('/login')
+    window.location.href = '/login'
   }
 
   return (

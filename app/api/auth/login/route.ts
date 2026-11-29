@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { supabase } from '@/lib/supabase/client'
 import { supabaseAdmin } from '@/lib/supabase/admin'
-import { INITIAL_USERS, INITIAL_AUDIT_LOGS } from '@/lib/demo-store'
+import { INITIAL_USERS, INITIAL_AUDIT_LOGS, DEMO_USER_PASSWORDS } from '@/lib/demo-store'
 import { nanoid } from 'nanoid'
 
 function cleanPhone(val: string): string {
@@ -124,6 +124,14 @@ export async function POST(req: NextRequest) {
     if (!demoUser) {
       return NextResponse.json(
         { success: false, message: 'Invalid phone number or password. User not found.' },
+        { status: 401 }
+      )
+    }
+
+    const expectedPassword = DEMO_USER_PASSWORDS[demoUser.id]
+    if (expectedPassword && password !== expectedPassword) {
+      return NextResponse.json(
+        { success: false, message: 'Invalid phone number or password.' },
         { status: 401 }
       )
     }
