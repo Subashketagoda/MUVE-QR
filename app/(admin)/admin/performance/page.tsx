@@ -25,6 +25,13 @@ import {
   Activity,
   Zap,
   Tv,
+  SlidersHorizontal,
+  Play,
+  Pause,
+  Eye,
+  EyeOff,
+  LayoutGrid,
+  BarChart3,
 } from 'lucide-react'
 import { toast } from 'sonner'
 import { supabase } from '@/lib/supabase/client'
@@ -54,6 +61,17 @@ export default function AdminPerformancePage() {
   const [subTab, setSubTab] = useState<'checkpoints' | 'analytics'>('checkpoints')
   const [checkpointSearch, setCheckpointSearch] = useState('')
   const [checkpointFilter, setCheckpointFilter] = useState<'all' | 'visited' | 'unvisited'>('all')
+
+  // TV Mode customizable wallboard options
+  const [showTvOptions, setShowTvOptions] = useState(true)
+  const [tvRowLimit, setTvRowLimit] = useState<5 | 8 | 10 | 'all'>(8)
+  const [tvViewSection, setTvViewSection] = useState<'all' | 'leaderboard' | 'analytics'>('all')
+  const [tvAutoRotate, setTvAutoRotate] = useState(false)
+  const [tvShowPodium, setTvShowPodium] = useState(true)
+  const [tvShowTelemetry, setTvShowTelemetry] = useState(true)
+  const [tvDensity, setTvDensity] = useState<'compact' | 'standard' | 'large'>('standard')
+  const [tvRefreshMs, setTvRefreshMs] = useState<3000 | 5000 | 10000 | 0>(3000)
+  const [tvHideInactive, setTvHideInactive] = useState(false)
 
   const prevTopScanCountRef = useRef<number>(0)
   const tvContainerRef = useRef<HTMLDivElement>(null)
@@ -163,17 +181,33 @@ export default function AdminPerformancePage() {
         .subscribe()
     } catch (e) { }
 
-    // C. Continuous 3-second live background polling to guarantee 100% TV reliability
-    const interval = setInterval(() => {
-      fetchPerformance(false)
-    }, 3000)
+    // C. Continuous live background polling to guarantee 100% TV reliability
+    const activePollMs = isTvMode ? tvRefreshMs : 3000
+    const interval =
+      activePollMs > 0
+        ? setInterval(() => {
+            fetchPerformance(false)
+          }, activePollMs)
+        : null
 
     return () => {
       if (bc) bc.close()
       if (channel) supabase.removeChannel(channel)
-      clearInterval(interval)
+      if (interval) clearInterval(interval)
     }
-  }, [timeframe, soundEnabled])
+  }, [timeframe, soundEnabled, isTvMode, tvRefreshMs])
+
+  // 5. TV Mode Auto-Cycle between Leaderboard & Analytics views every 15s
+  useEffect(() => {
+    if (!isTvMode || !tvAutoRotate) return
+    if (tvViewSection === 'all') {
+      setTvViewSection('leaderboard')
+    }
+    const rotateTimer = setInterval(() => {
+      setTvViewSection((prev) => (prev === 'leaderboard' ? 'analytics' : 'leaderboard'))
+    }, 15000)
+    return () => clearInterval(rotateTimer)
+  }, [isTvMode, tvAutoRotate])
 
   // Fullscreen TV Mode Toggle
   const toggleFullscreen = () => {
@@ -264,7 +298,15 @@ export default function AdminPerformancePage() {
   }
 
   const officers = perfData?.officerLeaderboard || []
-  const displayedOfficers = isTvMode ? officers.slice(0, 8) : officers
+  const tvFilteredOfficers =
+    isTvMode && tvHideInactive ? officers.filter((o: any) => o.total_scans > 0) : officers
+  const displayedOfficers = isTvMode
+    ? tvRowLimit === 'all'
+      ? tvFilteredOfficers
+      : tvFilteredOfficers.slice(0, tvRowLimit)
+    : officers
+  const showLeaderboardSection = !isTvMode || tvViewSection === 'all' || tvViewSection === 'leaderboard'
+  const showAnalyticsSection = !isTvMode || tvViewSection === 'all' || tvViewSection === 'analytics'
   const top1 = officers[0]
   const top2 = officers[1]
   const top3 = officers[2]
@@ -372,6 +414,21 @@ export default function AdminPerformancePage() {
             <RefreshCw className={`w-4 h-4 ${loading ? 'animate-spin text-blue-400' : ''}`} />
           </button>
 
+          {/* TV Options Drawer Toggle */}
+          {isTvMode && (
+            <button
+              onClick={() => setShowTvOptions((v) => !v)}
+              className={`flex items-center gap-1.5 px-3.5 py-2.5 rounded-xl border text-xs sm:text-sm font-bold transition-all cursor-pointer ${showTvOptions
+                  ? 'bg-[#D4FC04] text-slate-950 border-[#D4FC04] font-black'
+                  : 'bg-slate-800/90 hover:bg-slate-700 border-slate-700 text-slate-200'
+                }`}
+              title="Toggle TV display options"
+            >
+              <SlidersHorizontal className="w-4 h-4" />
+              <span>Options</span>
+            </button>
+          )}
+
           {/* Fullscreen TV Mode Toggle */}
           <button
             onClick={toggleFullscreen}
@@ -395,9 +452,169 @@ export default function AdminPerformancePage() {
       </div>
 
       {/* ============================================================
+          TV MODE CUSTOMIZATION OPTIONS BAR
+          ============================================================ */}
+      {isTvMode && showTvOptions && (
+        <div className="bg-[#0A1628]/95 border border-slate-800 rounded-2xl p-4 shadow-xl flex flex-wrap items-center justify-between gap-4">
+          <div className="flex flex-wrap items-center gap-4">
+            {/* Top N Rows */}
+            <div className="flex items-center gap-2">
+              <span className="text-[11px] font-black uppercase tracking-wider text-slate-400">Show</span>
+              <div className="bg-slate-900 p-1 rounded-xl border border-slate-800 flex items-center gap-1">
+                {([5, 8, 10, 'all'] as const).map((limit) => (
+                  <button
+                    key={String(limit)}
+                    onClick={() => setTvRowLimit(limit)}
+                    className={`px-2.5 py-1 text-xs font-bold rounded-lg transition-all cursor-pointer ${tvRowLimit === limit
+                        ? 'bg-[#D4FC04] text-slate-950 font-black'
+                        : 'text-slate-400 hover:text-white hover:bg-slate-800'
+                      }`}
+                  >
+                    {limit === 'all' ? 'All' : `Top ${limit}`}
+                  </button>
+                ))}
+              </div>
+            </div>
+
+            {/* Layout View */}
+            <div className="flex items-center gap-2">
+              <span className="text-[11px] font-black uppercase tracking-wider text-slate-400">Screen</span>
+              <div className="bg-slate-900 p-1 rounded-xl border border-slate-800 flex items-center gap-1">
+                {(
+                  [
+                    { id: 'all', label: 'All', icon: LayoutGrid },
+                    { id: 'leaderboard', label: 'Leaderboard', icon: Trophy },
+                    { id: 'analytics', label: 'Charts', icon: BarChart3 },
+                  ] as const
+                ).map((view) => {
+                  const Icon = view.icon
+                  return (
+                    <button
+                      key={view.id}
+                      onClick={() => {
+                        setTvAutoRotate(false)
+                        setTvViewSection(view.id)
+                      }}
+                      className={`px-2.5 py-1 text-xs font-bold rounded-lg transition-all flex items-center gap-1.5 cursor-pointer ${tvViewSection === view.id && !tvAutoRotate
+                          ? 'bg-blue-600 text-white font-black'
+                          : 'text-slate-400 hover:text-white hover:bg-slate-800'
+                        }`}
+                    >
+                      <Icon className="w-3.5 h-3.5" />
+                      <span>{view.label}</span>
+                    </button>
+                  )
+                })}
+                <button
+                  onClick={() => setTvAutoRotate((r) => !r)}
+                  className={`px-2.5 py-1 text-xs font-bold rounded-lg transition-all flex items-center gap-1.5 cursor-pointer ${tvAutoRotate
+                      ? 'bg-emerald-500/20 text-emerald-300 border border-emerald-500/40 font-black'
+                      : 'text-slate-400 hover:text-white hover:bg-slate-800'
+                    }`}
+                  title="Auto-rotate Leaderboard and Charts every 15s"
+                >
+                  {tvAutoRotate ? <Pause className="w-3.5 h-3.5" /> : <Play className="w-3.5 h-3.5" />}
+                  <span>Auto-Cycle</span>
+                </button>
+              </div>
+            </div>
+
+            {/* Density / Text Scale */}
+            <div className="flex items-center gap-2">
+              <span className="text-[11px] font-black uppercase tracking-wider text-slate-400">Size</span>
+              <div className="bg-slate-900 p-1 rounded-xl border border-slate-800 flex items-center gap-1">
+                {(
+                  [
+                    { id: 'compact', label: 'Compact' },
+                    { id: 'standard', label: 'Normal' },
+                    { id: 'large', label: 'Large TV' },
+                  ] as const
+                ).map((d) => (
+                  <button
+                    key={d.id}
+                    onClick={() => setTvDensity(d.id)}
+                    className={`px-2.5 py-1 text-xs font-bold rounded-lg transition-all cursor-pointer ${tvDensity === d.id
+                        ? 'bg-slate-700 text-white font-black'
+                        : 'text-slate-400 hover:text-white hover:bg-slate-800'
+                      }`}
+                  >
+                    {d.label}
+                  </button>
+                ))}
+              </div>
+            </div>
+
+            {/* Refresh Speed */}
+            <div className="flex items-center gap-2">
+              <span className="text-[11px] font-black uppercase tracking-wider text-slate-400">Sync</span>
+              <div className="bg-slate-900 p-1 rounded-xl border border-slate-800 flex items-center gap-1">
+                {(
+                  [
+                    { ms: 3000, label: '3s' },
+                    { ms: 5000, label: '5s' },
+                    { ms: 10000, label: '10s' },
+                    { ms: 0, label: 'Pause' },
+                  ] as const
+                ).map((opt) => (
+                  <button
+                    key={opt.ms}
+                    onClick={() => setTvRefreshMs(opt.ms)}
+                    className={`px-2.5 py-1 text-xs font-bold rounded-lg transition-all cursor-pointer ${tvRefreshMs === opt.ms
+                        ? opt.ms === 0
+                          ? 'bg-amber-500/20 text-amber-300 font-black'
+                          : 'bg-emerald-500/20 text-emerald-300 font-black'
+                        : 'text-slate-400 hover:text-white hover:bg-slate-800'
+                      }`}
+                  >
+                    {opt.label}
+                  </button>
+                ))}
+              </div>
+            </div>
+          </div>
+
+          {/* Quick Toggles */}
+          <div className="flex flex-wrap items-center gap-2">
+            <button
+              onClick={() => setTvShowTelemetry((v) => !v)}
+              className={`px-3 py-1.5 rounded-xl text-xs font-bold border transition-all flex items-center gap-1.5 cursor-pointer ${tvShowTelemetry
+                  ? 'bg-slate-800 border-slate-700 text-white'
+                  : 'bg-slate-900 border-slate-800 text-slate-500'
+                }`}
+            >
+              {tvShowTelemetry ? <Eye className="w-3.5 h-3.5 text-[#D4FC04]" /> : <EyeOff className="w-3.5 h-3.5" />}
+              <span>KPI Strip</span>
+            </button>
+
+            <button
+              onClick={() => setTvShowPodium((v) => !v)}
+              className={`px-3 py-1.5 rounded-xl text-xs font-bold border transition-all flex items-center gap-1.5 cursor-pointer ${tvShowPodium
+                  ? 'bg-slate-800 border-slate-700 text-white'
+                  : 'bg-slate-900 border-slate-800 text-slate-500'
+                }`}
+            >
+              {tvShowPodium ? <Eye className="w-3.5 h-3.5 text-[#D4FC04]" /> : <EyeOff className="w-3.5 h-3.5" />}
+              <span>Top 3 Podium</span>
+            </button>
+
+            <button
+              onClick={() => setTvHideInactive((v) => !v)}
+              className={`px-3 py-1.5 rounded-xl text-xs font-bold border transition-all flex items-center gap-1.5 cursor-pointer ${tvHideInactive
+                  ? 'bg-emerald-500/20 border-emerald-500/40 text-emerald-300'
+                  : 'bg-slate-900 border-slate-800 text-slate-400 hover:text-white'
+                }`}
+              title="Hide standby officers with 0 scans"
+            >
+              <span>Active Only</span>
+            </button>
+          </div>
+        </div>
+      )}
+
+      {/* ============================================================
           TV LIVE TELEMETRY STRIP (Visible in Fullscreen TV Mode)
           ============================================================ */}
-      {isTvMode && (
+      {isTvMode && tvShowTelemetry && (
         <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
           <div className="bg-[#0A1628] border border-slate-800 rounded-2xl px-5 py-4 flex items-center justify-between">
             <div>
@@ -451,6 +668,7 @@ export default function AdminPerformancePage() {
           SECTION 1: THE PODIUM SHOWCASE (TOP 3 CHAMPIONS)
           Giant cards easily visible on a wall-mounted TV screen
           ============================================================ */}
+      {showLeaderboardSection && (!isTvMode || tvShowPodium) && (
       <div className="grid grid-cols-1 md:grid-cols-3 gap-5">
         {/* RANK #2 (Silver Medal - Left Podium) */}
         <div className="bg-gradient-to-b from-slate-900 to-slate-950 p-6 rounded-3xl border border-slate-700/80 shadow-xl relative overflow-hidden flex flex-col justify-between order-2 md:order-1">
@@ -641,10 +859,12 @@ export default function AdminPerformancePage() {
           </div>
         </div>
       </div>
+      )}
 
       {/* ============================================================
           SECTION 2: COMPLETE REAL-TIME LEADERBOARD BOARD (Large TV Table)
           ============================================================ */}
+      {showLeaderboardSection && (
       <div
         className={`rounded-3xl border shadow-2xl overflow-hidden transition-all ${isTvMode ? 'bg-[#0A1628] border-slate-800' : 'bg-white border-slate-200'
           }`}
@@ -660,11 +880,17 @@ export default function AdminPerformancePage() {
             </div>
             <div>
               <h2 className="text-lg lg:text-xl font-black tracking-tight">
-                {isTvMode ? 'TOP 8 STAFF STANDINGS & ACTIVITY ROSTER' : 'FULL STAFF STANDINGS & ACTIVITY ROSTER'}
+                {isTvMode
+                  ? tvRowLimit === 'all'
+                    ? 'FULL STAFF STANDINGS & ACTIVITY ROSTER'
+                    : `TOP ${tvRowLimit} STAFF STANDINGS & ACTIVITY ROSTER`
+                  : 'FULL STAFF STANDINGS & ACTIVITY ROSTER'}
               </h2>
               <p className="text-xs text-slate-400">
                 {isTvMode
-                  ? `Showing Top ${displayedOfficers.length} of ${officers.length} staff · Auto-updating every 3s · Last synced ${lastUpdated.toLocaleTimeString()}`
+                  ? `Showing ${tvRowLimit === 'all' ? 'all' : `Top ${displayedOfficers.length} of`} ${tvFilteredOfficers.length} staff · ${
+                      tvRefreshMs === 0 ? 'Auto-sync paused' : `Auto-updating every ${tvRefreshMs / 1000}s`
+                    } · Last synced ${lastUpdated.toLocaleTimeString()}`
                   : `Live auto-updating every 3 seconds · Last synced ${lastUpdated.toLocaleTimeString()}`}
               </p>
             </div>
@@ -673,12 +899,22 @@ export default function AdminPerformancePage() {
           <div className="flex items-center gap-3">
             {isTvMode && (
               <span className="text-xs font-black uppercase tracking-wider text-[#D4FC04] bg-[#D4FC04]/10 px-3 py-1 rounded-full border border-[#D4FC04]/40">
-                TOP 8 VIEW
+                {tvRowLimit === 'all' ? 'ALL STAFF' : `TOP ${tvRowLimit} VIEW`}
               </span>
             )}
-            <span className="flex items-center gap-1.5 text-xs font-bold text-emerald-400 bg-emerald-500/10 px-3 py-1 rounded-full border border-emerald-500/30">
-              <span className="w-2 h-2 rounded-full bg-emerald-400 animate-ping" />
-              AUTO-SYNC ON
+            <span
+              className={`flex items-center gap-1.5 text-xs font-bold px-3 py-1 rounded-full border ${
+                isTvMode && tvRefreshMs === 0
+                  ? 'text-amber-300 bg-amber-500/10 border-amber-500/30'
+                  : 'text-emerald-400 bg-emerald-500/10 border-emerald-500/30'
+              }`}
+            >
+              <span
+                className={`w-2 h-2 rounded-full ${
+                  isTvMode && tvRefreshMs === 0 ? 'bg-amber-400' : 'bg-emerald-400 animate-ping'
+                }`}
+              />
+              {isTvMode && tvRefreshMs === 0 ? 'SYNC PAUSED' : 'AUTO-SYNC ON'}
             </span>
           </div>
         </div>
@@ -709,7 +945,15 @@ export default function AdminPerformancePage() {
                   const isGold = idx === 0 && officer.total_scans > 0
                   const isSilver = idx === 1 && officer.total_scans > 0
                   const isBronze = idx === 2 && officer.total_scans > 0
-                  const cellPad = isTvMode ? 'py-3.5 px-5' : 'py-5 px-6'
+                  const cellPad = isTvMode
+                    ? tvDensity === 'compact'
+                      ? 'py-2.5 px-4'
+                      : tvDensity === 'large'
+                      ? 'py-5 px-6'
+                      : 'py-3.5 px-5'
+                    : 'py-5 px-6'
+                  const nameSizeClass = isTvMode && tvDensity === 'large' ? 'text-lg lg:text-xl' : 'text-base lg:text-lg'
+                  const scanSizeClass = isTvMode && tvDensity === 'large' ? 'text-2xl lg:text-3xl' : 'text-xl lg:text-2xl'
 
                   return (
                     <tr
@@ -749,7 +993,7 @@ export default function AdminPerformancePage() {
                             {officer.full_name.slice(0, 2).toUpperCase()}
                           </div>
                           <div>
-                            <p className="font-black text-base lg:text-lg leading-tight">
+                            <p className={`font-black ${nameSizeClass} leading-tight`}>
                               {officer.full_name}
                             </p>
                             <p className="text-xs text-slate-400 font-mono mt-0.5">
@@ -762,7 +1006,7 @@ export default function AdminPerformancePage() {
                       {/* Total Scans Verified */}
                       <td className={`${cellPad} text-center tabular-nums`}>
                         <span
-                          className={`text-xl lg:text-2xl font-black ${isTvMode ? 'text-[#D4FC04]' : 'text-blue-600'
+                          className={`${scanSizeClass} font-black ${isTvMode ? 'text-[#D4FC04]' : 'text-blue-600'
                             }`}
                         >
                           {officer.total_scans}
@@ -878,10 +1122,13 @@ export default function AdminPerformancePage() {
           </table>
         </div>
       </div>
+      )}
 
       {/* ============================================================
           SECTION 3: SUMMARY METRIC CHIPS & ACTIVITY CHARTS (Below Leaderboard)
           ============================================================ */}
+      {showAnalyticsSection && (
+      <>
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
         {/* Metric 1 */}
         <div
@@ -1021,7 +1268,7 @@ export default function AdminPerformancePage() {
                 <MapPin className="w-5 h-5 text-emerald-400" />
                 Floor & Zone Health
               </h3>
-              <span className="text-xs font-mono font-bold text-slate-400">53 Checkpoints</span>
+              <span className="text-xs font-mono font-bold text-slate-400">{kpis.totalCheckpoints} Checkpoints</span>
             </div>
             <p className="text-xs text-slate-400 mb-4">Inspection volume per building section</p>
 
@@ -1049,6 +1296,8 @@ export default function AdminPerformancePage() {
           </div>
         </div>
       </div>
+      </>
+      )}
     </div>
   )
 }

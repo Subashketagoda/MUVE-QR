@@ -2,6 +2,9 @@ import { NextRequest, NextResponse } from 'next/server'
 import { supabaseAdmin } from '@/lib/supabase/admin'
 import { INITIAL_SCANS, INITIAL_USERS, INITIAL_QR_CODES } from '@/lib/demo-store'
 
+export const dynamic = 'force-dynamic'
+export const revalidate = 0
+
 export async function GET(req: NextRequest) {
   try {
     const isSupabaseConfigured =
@@ -15,14 +18,29 @@ export async function GET(req: NextRequest) {
     let scansThisWeek = 0
     let scansThisMonth = 0
     let allScans: any[] = []
+    const usersById: Record<string, string> = {}
+
+    INITIAL_USERS.forEach((u) => {
+      usersById[u.id] = u.full_name || u.email || u.id
+    })
 
     if (isSupabaseConfigured) {
-      const { count: uCount } = await supabaseAdmin.from('users').select('*', { count: 'exact', head: true })
-      const { count: auCount } = await supabaseAdmin.from('users').select('*', { count: 'exact', head: true }).eq('status', 'active')
+      const { data: userData, count: uCount } = await (supabaseAdmin as any)
+        .from('users')
+        .select('id, full_name, email, status', { count: 'exact' })
       const { count: qrCount } = await supabaseAdmin.from('qr_codes').select('*', { count: 'exact', head: true })
-      
-      totalUsers = uCount || 0
-      activeUsers = auCount || 0
+
+      if (userData && userData.length > 0) {
+        userData.forEach((u: any) => {
+          usersById[u.id] = u.full_name || u.email || u.id
+        })
+        totalUsers = uCount ?? userData.length
+        activeUsers = userData.filter((u: any) => u.status === 'active').length
+      } else {
+        totalUsers = uCount || 0
+        activeUsers = 0
+      }
+
       totalQRCodes = qrCount || 0
 
       const { data: scans } = await supabaseAdmin
@@ -78,17 +96,25 @@ export async function GET(req: NextRequest) {
     // 3. Scans by User
     const userMap: Record<string, number> = {}
     allScans.forEach((s) => {
-      let uName = s.user_name || 'User 01'
-      if (!s.user_name) {
-        const u = INITIAL_USERS.find((user) => user.id === s.user_id)
-        if (u) uName = u.full_name
-      }
-      userMap[uName] = (userMap[uName] || 0) + 1
+      const resolvedName =
+        s.user_name ||
+        (s.user_id ? usersById[s.user_id] : undefined) ||
+        (s.user_id === '00000000-0000-0000-0000-000000000001'
+          ? 'System Admin'
+          : s.user_id === '00000000-0000-0000-0000-000000000002'
+          ? 'User 01'
+          : s.user_id
+          ? `User ${s.user_id.slice(-4)}`
+          : 'Unknown User')
+
+      userMap[resolvedName] = (userMap[resolvedName] || 0) + 1
     })
-    const scansByUser = Object.entries(userMap).map(([user, count]) => ({
-      user,
-      scans: count,
-    }))
+    const scansByUser = Object.entries(userMap)
+      .map(([user, count]) => ({
+        user,
+        scans: count,
+      }))
+      .sort((a, b) => b.scans - a.scans)
 
     // 4. Hourly Scan Activity (00:00 - 23:00)
     const hourlyMap: number[] = new Array(24).fill(0)

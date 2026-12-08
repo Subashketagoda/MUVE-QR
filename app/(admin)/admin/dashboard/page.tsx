@@ -14,6 +14,7 @@ import {
   Trophy,
 } from 'lucide-react'
 import { toast } from 'sonner'
+import { supabase } from '@/lib/supabase/client'
 import {
   AreaChart,
   Area,
@@ -29,7 +30,7 @@ import {
   ResponsiveContainer,
 } from 'recharts'
 
-const COLORS = ['#2563eb', '#10b981', '#f59e0b', '#8b5cf6', '#ec4899']
+const COLORS = ['#2563eb', '#10b981', '#f59e0b', '#8b5cf6', '#ec4899', '#06b6d4', '#ef4444', '#84cc16', '#f97316', '#6366f1']
 
 export default function AdminDashboardPage() {
   const [data, setData] = useState<any>(null)
@@ -37,11 +38,52 @@ export default function AdminDashboardPage() {
 
   useEffect(() => {
     fetchAnalytics()
+
+    let bc: BroadcastChannel | null = null
+    try {
+      if (typeof window !== 'undefined' && 'BroadcastChannel' in window) {
+        bc = new BroadcastChannel('muve_scans_bus')
+        bc.onmessage = () => {
+          fetchAnalytics()
+        }
+      }
+    } catch (e) {}
+
+    let channel: any = null
+    try {
+      channel = supabase
+        .channel('dashboard-analytics-live')
+        .on(
+          'postgres_changes',
+          { event: '*', schema: 'public', table: 'scan_logs' },
+          () => {
+            fetchAnalytics()
+          }
+        )
+        .on(
+          'postgres_changes',
+          { event: '*', schema: 'public', table: 'users' },
+          () => {
+            fetchAnalytics()
+          }
+        )
+        .subscribe()
+    } catch (e) {}
+
+    const interval = setInterval(() => {
+      fetchAnalytics()
+    }, 3000)
+
+    return () => {
+      if (bc) bc.close()
+      if (channel) supabase.removeChannel(channel)
+      clearInterval(interval)
+    }
   }, [])
 
   const fetchAnalytics = async () => {
     try {
-      const res = await fetch('/api/analytics')
+      const res = await fetch(`/api/analytics?t=${Date.now()}`, { cache: 'no-store' })
       const json = await res.json()
       if (json.success) {
         setData(json)
@@ -229,28 +271,33 @@ export default function AdminDashboardPage() {
           <h3 className="text-base font-bold text-slate-900 mb-1">3. Scans by User</h3>
           <p className="text-xs text-slate-500 mb-4">Activity distribution across registered users</p>
           <div className="h-64 flex items-center justify-center">
-            <ResponsiveContainer width="100%" height="100%">
-              <PieChart>
-                <Pie
-                  data={charts.scansByUser}
-                  dataKey="scans"
-                  nameKey="user"
-                  cx="50%"
-                  cy="50%"
-                  outerRadius={80}
-                  innerRadius={45}
-                  paddingAngle={5}
-                  label={({ name, percent }: any) =>
-                    `${name} (${(percent * 100).toFixed(0)}%)`
-                  }
-                >
-                  {charts.scansByUser.map((entry: any, index: number) => (
-                    <Cell key={`cell-${index}`} fill={COLORS[index % COLORS.length]} />
-                  ))}
-                </Pie>
-                <Tooltip />
-              </PieChart>
-            </ResponsiveContainer>
+            {charts.scansByUser.length > 0 ? (
+              <ResponsiveContainer width="100%" height="100%">
+                <PieChart>
+                  <Pie
+                    data={charts.scansByUser}
+                    dataKey="scans"
+                    nameKey="user"
+                    cx="50%"
+                    cy="50%"
+                    outerRadius={80}
+                    innerRadius={45}
+                    paddingAngle={5}
+                    isAnimationActive={false}
+                    label={({ name, percent }: any) =>
+                      `${name} (${(percent * 100).toFixed(0)}%)`
+                    }
+                  >
+                    {charts.scansByUser.map((entry: any, index: number) => (
+                      <Cell key={`cell-${index}`} fill={COLORS[index % COLORS.length]} />
+                    ))}
+                  </Pie>
+                  <Tooltip />
+                </PieChart>
+              </ResponsiveContainer>
+            ) : (
+              <p className="text-xs text-slate-400">No scan activity recorded yet</p>
+            )}
           </div>
         </div>
 
