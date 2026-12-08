@@ -96,7 +96,7 @@ export default function AdminPerformancePage() {
       gain.connect(ctx.destination)
       osc.start(now)
       osc.stop(now + 0.4)
-    } catch (e) {}
+    } catch (e) { }
   }
 
   // 3. Fetch Performance Analytics from API
@@ -146,7 +146,7 @@ export default function AdminPerformancePage() {
           fetchPerformance(false)
         }
       }
-    } catch (e) {}
+    } catch (e) { }
 
     // B. Supabase Realtime channel on scan_logs table
     let channel: any = null
@@ -161,7 +161,7 @@ export default function AdminPerformancePage() {
           }
         )
         .subscribe()
-    } catch (e) {}
+    } catch (e) { }
 
     // C. Continuous 3-second live background polling to guarantee 100% TV reliability
     const interval = setInterval(() => {
@@ -183,14 +183,14 @@ export default function AdminPerformancePage() {
         if (tvContainerRef.current && document.fullscreenEnabled) {
           tvContainerRef.current.requestFullscreen?.()
         }
-      } catch (e) {}
+      } catch (e) { }
     } else {
       setIsTvMode(false)
       try {
         if (document.fullscreenElement) {
           document.exitFullscreen?.()
         }
-      } catch (e) {}
+      } catch (e) { }
     }
   }
 
@@ -264,6 +264,7 @@ export default function AdminPerformancePage() {
   }
 
   const officers = perfData?.officerLeaderboard || []
+  const displayedOfficers = isTvMode ? officers.slice(0, 8) : officers
   const top1 = officers[0]
   const top2 = officers[1]
   const top3 = officers[2]
@@ -271,21 +272,19 @@ export default function AdminPerformancePage() {
   return (
     <div
       ref={tvContainerRef}
-      className={`space-y-6 transition-all duration-300 ${
-        isTvMode
+      className={`space-y-6 transition-all duration-300 ${isTvMode
           ? 'fixed inset-0 z-50 bg-[#050D1A] overflow-y-auto p-4 sm:p-8 text-white'
           : 'pb-16 text-slate-900'
-      }`}
+        }`}
     >
       {/* ============================================================
           TOP TV LEADERBOARD COMMAND BAR (Large & High Contrast)
           ============================================================ */}
       <div
-        className={`relative overflow-hidden p-5 lg:p-7 rounded-3xl border transition-all ${
-          newScanFlash
+        className={`relative overflow-hidden p-5 lg:p-7 rounded-3xl border transition-all ${newScanFlash
             ? 'bg-gradient-to-r from-blue-900 via-indigo-900 to-slate-900 border-[#D4FC04] shadow-2xl shadow-[#D4FC04]/20'
             : 'bg-gradient-to-r from-[#050D1A] via-[#0A1628] to-[#0F2040] border-slate-800/90 shadow-2xl'
-        } text-white flex flex-col xl:flex-row xl:items-center justify-between gap-5`}
+          } text-white flex flex-col xl:flex-row xl:items-center justify-between gap-5`}
       >
         <div
           className="absolute inset-0 opacity-[0.06] pointer-events-none"
@@ -309,9 +308,8 @@ export default function AdminPerformancePage() {
 
               {/* Live Digital Clock */}
               <div
-                className={`px-3.5 py-1 rounded-full font-mono font-extrabold bg-slate-900/90 text-[#D4FC04] border border-slate-700/80 flex items-center gap-2 shadow-inner tabular-nums ${
-                  isTvMode ? 'text-sm sm:text-base' : 'text-xs'
-                }`}
+                className={`px-3.5 py-1 rounded-full font-mono font-extrabold bg-slate-900/90 text-[#D4FC04] border border-slate-700/80 flex items-center gap-2 shadow-inner tabular-nums ${isTvMode ? 'text-sm sm:text-base' : 'text-xs'
+                  }`}
               >
                 <Clock className="w-3.5 h-3.5 text-[#D4FC04]" />
                 <span>{currentTime || '10:00:00 PM'}</span>
@@ -342,11 +340,10 @@ export default function AdminPerformancePage() {
               <button
                 key={t.id}
                 onClick={() => setTimeframe(t.id)}
-                className={`px-3.5 py-2 text-xs sm:text-sm font-bold rounded-xl transition-all cursor-pointer ${
-                  timeframe === t.id
+                className={`px-3.5 py-2 text-xs sm:text-sm font-bold rounded-xl transition-all cursor-pointer ${timeframe === t.id
                     ? 'bg-[#D4FC04] text-slate-950 shadow-md font-black'
                     : 'text-slate-400 hover:text-white hover:bg-slate-800'
-                }`}
+                  }`}
               >
                 {t.label}
               </button>
@@ -356,11 +353,10 @@ export default function AdminPerformancePage() {
           {/* Sound Toggle */}
           <button
             onClick={() => setSoundEnabled(!soundEnabled)}
-            className={`p-2.5 rounded-xl border transition-all text-xs font-bold flex items-center gap-1.5 cursor-pointer ${
-              soundEnabled
+            className={`p-2.5 rounded-xl border transition-all text-xs font-bold flex items-center gap-1.5 cursor-pointer ${soundEnabled
                 ? 'bg-slate-800/90 border-slate-700 text-emerald-400 hover:bg-slate-700'
                 : 'bg-slate-900 border-slate-800 text-slate-500 hover:text-slate-400'
-            }`}
+              }`}
             title={soundEnabled ? 'Chime sound enabled' : 'Sound muted'}
           >
             {soundEnabled ? <Volume2 className="w-4 h-4" /> : <VolumeX className="w-4 h-4" />}
@@ -517,11 +513,10 @@ export default function AdminPerformancePage() {
 
         {/* RANK #1 (GOLD CHAMPION - Center Stage - Tallest & Most Prominent) */}
         <div
-          className={`bg-gradient-to-b from-[#0F2040] via-[#0A1628] to-[#050D1A] p-6 lg:p-7 rounded-3xl border-2 shadow-2xl relative overflow-hidden flex flex-col justify-between order-1 md:order-2 transform md:-translate-y-2 transition-all ${
-            newScanFlash
+          className={`bg-gradient-to-b from-[#0F2040] via-[#0A1628] to-[#050D1A] p-6 lg:p-7 rounded-3xl border-2 shadow-2xl relative overflow-hidden flex flex-col justify-between order-1 md:order-2 transform md:-translate-y-2 transition-all ${newScanFlash
               ? 'border-[#D4FC04] ring-4 ring-[#D4FC04]/40 scale-[1.02]'
               : 'border-[#D4FC04]/80 shadow-[#D4FC04]/10'
-          }`}
+            }`}
         >
           {/* Glowing aura */}
           <div className="absolute top-0 right-0 w-40 h-40 bg-gradient-to-br from-[#D4FC04]/20 to-transparent rounded-bl-full pointer-events-none" />
@@ -651,15 +646,13 @@ export default function AdminPerformancePage() {
           SECTION 2: COMPLETE REAL-TIME LEADERBOARD BOARD (Large TV Table)
           ============================================================ */}
       <div
-        className={`rounded-3xl border shadow-2xl overflow-hidden transition-all ${
-          isTvMode ? 'bg-[#0A1628] border-slate-800' : 'bg-white border-slate-200'
-        }`}
+        className={`rounded-3xl border shadow-2xl overflow-hidden transition-all ${isTvMode ? 'bg-[#0A1628] border-slate-800' : 'bg-white border-slate-200'
+          }`}
       >
         {/* Table Top Header Bar */}
         <div
-          className={`p-5 lg:p-6 border-b flex flex-col sm:flex-row sm:items-center justify-between gap-3 ${
-            isTvMode ? 'bg-slate-900 border-slate-800 text-white' : 'bg-slate-50 border-slate-200 text-slate-900'
-          }`}
+          className={`p-5 lg:p-6 border-b flex flex-col sm:flex-row sm:items-center justify-between gap-3 ${isTvMode ? 'bg-slate-900 border-slate-800 text-white' : 'bg-slate-50 border-slate-200 text-slate-900'
+            }`}
         >
           <div className="flex items-center gap-3">
             <div className="p-2.5 rounded-xl bg-blue-600 text-white shadow-md">
@@ -667,15 +660,22 @@ export default function AdminPerformancePage() {
             </div>
             <div>
               <h2 className="text-lg lg:text-xl font-black tracking-tight">
-                FULL STAFF STANDINGS & ACTIVITY ROSTER
+                {isTvMode ? 'TOP 8 STAFF STANDINGS & ACTIVITY ROSTER' : 'FULL STAFF STANDINGS & ACTIVITY ROSTER'}
               </h2>
               <p className="text-xs text-slate-400">
-                Live auto-updating every 3 seconds · Last synced {lastUpdated.toLocaleTimeString()}
+                {isTvMode
+                  ? `Showing Top ${displayedOfficers.length} of ${officers.length} staff · Auto-updating every 3s · Last synced ${lastUpdated.toLocaleTimeString()}`
+                  : `Live auto-updating every 3 seconds · Last synced ${lastUpdated.toLocaleTimeString()}`}
               </p>
             </div>
           </div>
 
           <div className="flex items-center gap-3">
+            {isTvMode && (
+              <span className="text-xs font-black uppercase tracking-wider text-[#D4FC04] bg-[#D4FC04]/10 px-3 py-1 rounded-full border border-[#D4FC04]/40">
+                TOP 8 VIEW
+              </span>
+            )}
             <span className="flex items-center gap-1.5 text-xs font-bold text-emerald-400 bg-emerald-500/10 px-3 py-1 rounded-full border border-emerald-500/30">
               <span className="w-2 h-2 rounded-full bg-emerald-400 animate-ping" />
               AUTO-SYNC ON
@@ -688,11 +688,10 @@ export default function AdminPerformancePage() {
           <table className="w-full text-left border-collapse">
             <thead>
               <tr
-                className={`text-xs font-black uppercase tracking-wider border-b ${
-                  isTvMode
+                className={`text-xs font-black uppercase tracking-wider border-b ${isTvMode
                     ? 'bg-slate-950/80 text-slate-400 border-slate-800'
                     : 'bg-slate-100/80 text-slate-500 border-slate-200'
-                }`}
+                  }`}
               >
                 <th className="py-4 px-6 text-center w-20">Rank</th>
                 <th className="py-4 px-6">Staff Member & Contact</th>
@@ -705,49 +704,47 @@ export default function AdminPerformancePage() {
               </tr>
             </thead>
             <tbody className={`divide-y text-sm ${isTvMode ? 'divide-slate-800 text-slate-200' : 'divide-slate-100 text-slate-800'}`}>
-              {officers.length > 0 ? (
-                officers.map((officer: any, idx: number) => {
+              {displayedOfficers.length > 0 ? (
+                displayedOfficers.map((officer: any, idx: number) => {
                   const isGold = idx === 0 && officer.total_scans > 0
                   const isSilver = idx === 1 && officer.total_scans > 0
                   const isBronze = idx === 2 && officer.total_scans > 0
+                  const cellPad = isTvMode ? 'py-3.5 px-5' : 'py-5 px-6'
 
                   return (
                     <tr
                       key={officer.id}
-                      className={`transition-colors ${
-                        isGold
+                      className={`transition-colors ${isGold
                           ? isTvMode ? 'bg-[#0F2040]/40 hover:bg-[#0F2040]/70' : 'bg-amber-50/60 hover:bg-amber-50'
                           : isTvMode ? 'hover:bg-slate-800/60' : 'hover:bg-slate-50'
-                      }`}
+                        }`}
                     >
                       {/* Rank Column */}
-                      <td className="py-5 px-6 text-center font-black">
+                      <td className={`${cellPad} text-center font-black`}>
                         <span
-                          className={`inline-flex items-center justify-center w-9 h-9 rounded-2xl font-black text-sm ${
-                            isGold
+                          className={`inline-flex items-center justify-center w-9 h-9 rounded-2xl font-black text-sm ${isGold
                               ? 'bg-[#D4FC04] text-slate-950 shadow-lg shadow-[#D4FC04]/30'
                               : isSilver
-                              ? 'bg-slate-300 text-slate-950'
-                              : isBronze
-                              ? 'bg-amber-600 text-white'
-                              : isTvMode
-                              ? 'bg-slate-800 text-slate-400'
-                              : 'bg-slate-100 text-slate-600'
-                          }`}
+                                ? 'bg-slate-300 text-slate-950'
+                                : isBronze
+                                  ? 'bg-amber-600 text-white'
+                                  : isTvMode
+                                    ? 'bg-slate-800 text-slate-400'
+                                    : 'bg-slate-100 text-slate-600'
+                            }`}
                         >
                           {idx + 1}
                         </span>
                       </td>
 
                       {/* Officer Profile */}
-                      <td className="py-5 px-6">
+                      <td className={cellPad}>
                         <div className="flex items-center gap-3.5">
                           <div
-                            className={`w-10 h-10 rounded-2xl font-black flex items-center justify-center text-sm ${
-                              isGold
+                            className={`w-10 h-10 rounded-2xl font-black flex items-center justify-center text-sm ${isGold
                                 ? 'bg-[#D4FC04] text-slate-950 shadow-md'
                                 : 'bg-blue-600 text-white'
-                            }`}
+                              }`}
                           >
                             {officer.full_name.slice(0, 2).toUpperCase()}
                           </div>
@@ -763,11 +760,10 @@ export default function AdminPerformancePage() {
                       </td>
 
                       {/* Total Scans Verified */}
-                      <td className="py-5 px-6 text-center tabular-nums">
+                      <td className={`${cellPad} text-center tabular-nums`}>
                         <span
-                          className={`text-xl lg:text-2xl font-black ${
-                            isTvMode ? 'text-[#D4FC04]' : 'text-blue-600'
-                          }`}
+                          className={`text-xl lg:text-2xl font-black ${isTvMode ? 'text-[#D4FC04]' : 'text-blue-600'
+                            }`}
                         >
                           {officer.total_scans}
                         </span>
@@ -777,7 +773,7 @@ export default function AdminPerformancePage() {
                       </td>
 
                       {/* Checkpoint Coverage Bar */}
-                      <td className="py-5 px-6">
+                      <td className={cellPad}>
                         <div className="w-44 space-y-1.5">
                           <div className="flex justify-between text-xs font-bold tabular-nums">
                             <span className={isTvMode ? 'text-slate-300' : 'text-slate-600'}>
@@ -788,9 +784,8 @@ export default function AdminPerformancePage() {
                             </span>
                           </div>
                           <div
-                            className={`w-full h-2.5 rounded-full overflow-hidden ${
-                              isTvMode ? 'bg-slate-800' : 'bg-slate-200'
-                            }`}
+                            className={`w-full h-2.5 rounded-full overflow-hidden ${isTvMode ? 'bg-slate-800' : 'bg-slate-200'
+                              }`}
                           >
                             <div
                               className="h-full bg-gradient-to-r from-blue-500 to-indigo-500 rounded-full transition-all duration-500"
@@ -801,12 +796,12 @@ export default function AdminPerformancePage() {
                       </td>
 
                       {/* Coverage Rate % */}
-                      <td className="py-5 px-6 text-center font-black text-base tabular-nums">
+                      <td className={`${cellPad} text-center font-black text-base tabular-nums`}>
                         {officer.coverage_pct}%
                       </td>
 
                       {/* Current / Last Location */}
-                      <td className="py-5 px-6">
+                      <td className={cellPad}>
                         {officer.last_scanned_location ? (
                           <div className="flex items-center gap-2 max-w-xs">
                             <MapPin className="w-4 h-4 text-emerald-400 flex-shrink-0" />
@@ -815,9 +810,9 @@ export default function AdminPerformancePage() {
                               <p className="text-[10px] text-slate-400">
                                 {officer.last_scanned_at
                                   ? new Date(officer.last_scanned_at).toLocaleTimeString('en-US', {
-                                      hour: '2-digit',
-                                      minute: '2-digit',
-                                    })
+                                    hour: '2-digit',
+                                    minute: '2-digit',
+                                  })
                                   : ''}
                               </p>
                             </div>
@@ -828,17 +823,16 @@ export default function AdminPerformancePage() {
                       </td>
 
                       {/* Patrol Status */}
-                      <td className="py-5 px-6 text-center">
+                      <td className={`${cellPad} text-center`}>
                         <span
-                          className={`inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-black ${
-                            officer.total_scans > 0
+                          className={`inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-black ${officer.total_scans > 0
                               ? isTvMode
                                 ? 'bg-emerald-500/20 text-emerald-300 border border-emerald-500/40'
                                 : 'bg-emerald-50 text-emerald-700 border border-emerald-200'
                               : isTvMode
-                              ? 'bg-slate-800 text-slate-400'
-                              : 'bg-slate-100 text-slate-500'
-                          }`}
+                                ? 'bg-slate-800 text-slate-400'
+                                : 'bg-slate-100 text-slate-500'
+                            }`}
                         >
                           {officer.total_scans > 0 ? (
                             <>
@@ -852,21 +846,20 @@ export default function AdminPerformancePage() {
                       </td>
 
                       {/* Rating */}
-                      <td className="py-5 px-6 text-center">
+                      <td className={`${cellPad} text-center`}>
                         <span
-                          className={`px-3 py-1 rounded-xl text-xs font-black ${
-                            officer.total_scans >= 10
+                          className={`px-3 py-1 rounded-xl text-xs font-black ${officer.total_scans >= 10
                               ? isTvMode
                                 ? 'bg-[#D4FC04]/20 text-[#D4FC04] border border-[#D4FC04]/40'
                                 : 'bg-amber-50 text-amber-700 border border-amber-200'
                               : officer.total_scans > 0
-                              ? isTvMode
-                                ? 'bg-blue-500/20 text-blue-300 border border-blue-500/40'
-                                : 'bg-blue-50 text-blue-700 border border-blue-200'
-                              : isTvMode
-                              ? 'bg-slate-800 text-slate-500'
-                              : 'bg-slate-100 text-slate-500'
-                          }`}
+                                ? isTvMode
+                                  ? 'bg-blue-500/20 text-blue-300 border border-blue-500/40'
+                                  : 'bg-blue-50 text-blue-700 border border-blue-200'
+                                : isTvMode
+                                  ? 'bg-slate-800 text-slate-500'
+                                  : 'bg-slate-100 text-slate-500'
+                            }`}
                         >
                           {officer.rating}
                         </span>
@@ -892,9 +885,8 @@ export default function AdminPerformancePage() {
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
         {/* Metric 1 */}
         <div
-          className={`p-5 rounded-2xl border transition-all ${
-            isTvMode ? 'bg-[#0A1628] border-slate-800 text-white' : 'bg-white border-slate-200 text-slate-900 shadow-sm'
-          }`}
+          className={`p-5 rounded-2xl border transition-all ${isTvMode ? 'bg-[#0A1628] border-slate-800 text-white' : 'bg-white border-slate-200 text-slate-900 shadow-sm'
+            }`}
         >
           <p className="text-xs font-bold uppercase tracking-wider text-slate-400 flex items-center gap-1.5">
             <ShieldCheck className="w-4 h-4 text-emerald-400" />
@@ -908,9 +900,8 @@ export default function AdminPerformancePage() {
 
         {/* Metric 2 */}
         <div
-          className={`p-5 rounded-2xl border transition-all ${
-            isTvMode ? 'bg-[#0A1628] border-slate-800 text-white' : 'bg-white border-slate-200 text-slate-900 shadow-sm'
-          }`}
+          className={`p-5 rounded-2xl border transition-all ${isTvMode ? 'bg-[#0A1628] border-slate-800 text-white' : 'bg-white border-slate-200 text-slate-900 shadow-sm'
+            }`}
         >
           <p className="text-xs font-bold uppercase tracking-wider text-slate-400 flex items-center gap-1.5">
             <MapPin className="w-4 h-4 text-blue-400" />
@@ -927,9 +918,8 @@ export default function AdminPerformancePage() {
 
         {/* Metric 3 */}
         <div
-          className={`p-5 rounded-2xl border transition-all ${
-            isTvMode ? 'bg-[#0A1628] border-slate-800 text-white' : 'bg-white border-slate-200 text-slate-900 shadow-sm'
-          }`}
+          className={`p-5 rounded-2xl border transition-all ${isTvMode ? 'bg-[#0A1628] border-slate-800 text-white' : 'bg-white border-slate-200 text-slate-900 shadow-sm'
+            }`}
         >
           <p className="text-xs font-bold uppercase tracking-wider text-slate-400 flex items-center gap-1.5">
             <Flame className="w-4 h-4 text-purple-400" />
@@ -943,9 +933,8 @@ export default function AdminPerformancePage() {
 
         {/* Metric 4 */}
         <div
-          className={`p-5 rounded-2xl border transition-all ${
-            isTvMode ? 'bg-[#0A1628] border-slate-800 text-white' : 'bg-white border-slate-200 text-slate-900 shadow-sm'
-          }`}
+          className={`p-5 rounded-2xl border transition-all ${isTvMode ? 'bg-[#0A1628] border-slate-800 text-white' : 'bg-white border-slate-200 text-slate-900 shadow-sm'
+            }`}
         >
           <p className="text-xs font-bold uppercase tracking-wider text-slate-400 flex items-center gap-1.5">
             <Clock className="w-4 h-4 text-amber-400" />
@@ -962,9 +951,8 @@ export default function AdminPerformancePage() {
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
         {/* Patrol Activity Trend AreaChart (7 cols) */}
         <div
-          className={`lg:col-span-7 p-6 rounded-3xl border shadow-xl ${
-            isTvMode ? 'bg-[#0A1628] border-slate-800 text-white' : 'bg-white border-slate-200 text-slate-900'
-          }`}
+          className={`lg:col-span-7 p-6 rounded-3xl border shadow-xl ${isTvMode ? 'bg-[#0A1628] border-slate-800 text-white' : 'bg-white border-slate-200 text-slate-900'
+            }`}
         >
           <div className="flex items-center justify-between mb-4">
             <div>
@@ -1024,9 +1012,8 @@ export default function AdminPerformancePage() {
 
         {/* Checkpoint Inspection Heatmap (5 cols) */}
         <div
-          className={`lg:col-span-5 p-6 rounded-3xl border shadow-xl flex flex-col justify-between ${
-            isTvMode ? 'bg-[#0A1628] border-slate-800 text-white' : 'bg-white border-slate-200 text-slate-900'
-          }`}
+          className={`lg:col-span-5 p-6 rounded-3xl border shadow-xl flex flex-col justify-between ${isTvMode ? 'bg-[#0A1628] border-slate-800 text-white' : 'bg-white border-slate-200 text-slate-900'
+            }`}
         >
           <div>
             <div className="flex items-center justify-between mb-2">
