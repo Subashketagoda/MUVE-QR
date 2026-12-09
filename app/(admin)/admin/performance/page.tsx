@@ -307,9 +307,11 @@ export default function AdminPerformancePage() {
     : officers
   const showLeaderboardSection = !isTvMode || tvViewSection === 'all' || tvViewSection === 'leaderboard'
   const showAnalyticsSection = !isTvMode || tvViewSection === 'all' || tvViewSection === 'analytics'
-  const top1 = officers[0]
-  const top2 = officers[1]
-  const top3 = officers[2]
+  const top8Source = isTvMode && tvHideInactive ? tvFilteredOfficers : officers
+  const top8Slots = Array.from(
+    { length: isTvMode && tvHideInactive ? Math.min(8, top8Source.length) : 8 },
+    (_, idx) => top8Source[idx] || null
+  )
 
   return (
     <div
@@ -594,7 +596,7 @@ export default function AdminPerformancePage() {
                 }`}
             >
               {tvShowPodium ? <Eye className="w-3.5 h-3.5 text-[#D4FC04]" /> : <EyeOff className="w-3.5 h-3.5" />}
-              <span>Top 3 Podium</span>
+              <span>Top 8 Podium</span>
             </button>
 
             <button
@@ -665,199 +667,147 @@ export default function AdminPerformancePage() {
       )}
 
       {/* ============================================================
-          SECTION 1: THE PODIUM SHOWCASE (TOP 3 CHAMPIONS)
+          SECTION 1: THE PODIUM SHOWCASE (TOP 8 PERFORMERS)
           Giant cards easily visible on a wall-mounted TV screen
           ============================================================ */}
-      {showLeaderboardSection && (!isTvMode || tvShowPodium) && (
-      <div className="grid grid-cols-1 md:grid-cols-3 gap-5">
-        {/* RANK #2 (Silver Medal - Left Podium) */}
-        <div className="bg-gradient-to-b from-slate-900 to-slate-950 p-6 rounded-3xl border border-slate-700/80 shadow-xl relative overflow-hidden flex flex-col justify-between order-2 md:order-1">
-          <div className="absolute top-0 right-0 w-32 h-32 bg-slate-400/5 rounded-bl-full pointer-events-none" />
-          <div>
-            <div className="flex items-center justify-between mb-4">
-              <span className="flex items-center gap-2 px-3 py-1 rounded-xl bg-slate-800 text-slate-200 border border-slate-600 text-xs font-black uppercase tracking-wider">
-                <Medal className="w-4 h-4 text-slate-300" />
-                #2 Runner Up
-              </span>
-              <span className="text-xl font-black text-slate-400 tabular-nums">2ND</span>
-            </div>
+      {showLeaderboardSection && (!isTvMode || tvShowPodium) && top8Slots.length > 0 && (
+      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+        {top8Slots.map((officer: any, idx: number) => {
+          const rank = idx + 1
+          const ordinals = ['1ST', '2ND', '3RD', '4TH', '5TH', '6TH', '7TH', '8TH']
+          const ordinal = ordinals[idx] || `${rank}TH`
+          const isFirst = rank === 1
+          const isSecond = rank === 2
+          const isThird = rank === 3
+          const cardPad = isTvMode && tvDensity === 'compact' ? 'p-4' : 'p-5'
 
-            {top2 ? (
-              <>
-                <h3 className="text-xl lg:text-2xl font-black text-white truncate">
-                  {top2.full_name}
-                </h3>
-                <p className="text-xs text-slate-400 font-mono mt-0.5">
-                  {top2.phone !== 'N/A' ? top2.phone : top2.email}
-                </p>
+          const cardTheme = isFirst
+            ? `bg-gradient-to-b from-[#0F2040] via-[#0A1628] to-[#050D1A] border-2 shadow-2xl ${
+                newScanFlash
+                  ? 'border-[#D4FC04] ring-4 ring-[#D4FC04]/40 scale-[1.01]'
+                  : 'border-[#D4FC04]/80 shadow-[#D4FC04]/10'
+              }`
+            : isSecond
+            ? 'bg-gradient-to-b from-slate-900 to-slate-950 border border-slate-700/80 shadow-xl'
+            : isThird
+            ? 'bg-gradient-to-b from-slate-900 to-slate-950 border border-amber-700/50 shadow-xl'
+            : 'bg-gradient-to-b from-slate-900 to-slate-950 border border-slate-800 shadow-lg'
 
-                <div className="mt-5 flex items-baseline gap-2">
-                  <span className="text-4xl lg:text-5xl font-black text-white">
-                    {top2.total_scans}
+          const badgeClass = isFirst
+            ? 'bg-[#D4FC04] text-slate-950 font-black shadow-md shadow-[#D4FC04]/30'
+            : isSecond
+            ? 'bg-slate-800 text-slate-200 border border-slate-600'
+            : isThird
+            ? 'bg-slate-800 text-amber-200 border border-amber-800/40'
+            : 'bg-slate-800/90 text-blue-300 border border-slate-700'
+
+          const badgeText = isFirst
+            ? '#1 PATROL LEADER'
+            : isSecond
+            ? '#2 Runner Up'
+            : isThird
+            ? '#3 Third Place'
+            : `#${rank} Top 8`
+
+          const ordinalColor = isFirst
+            ? 'text-[#D4FC04]'
+            : isSecond
+            ? 'text-slate-300'
+            : isThird
+            ? 'text-amber-500'
+            : 'text-slate-500'
+
+          const barGradient = isFirst
+            ? 'from-emerald-400 via-[#D4FC04] to-[#D4FC04]'
+            : isThird
+            ? 'from-amber-600 to-amber-400'
+            : 'from-blue-500 to-indigo-400'
+
+          const pctColor = isFirst
+            ? 'text-[#D4FC04]'
+            : isThird
+            ? 'text-amber-400'
+            : 'text-blue-400'
+
+          return (
+            <div
+              key={officer?.id || `top-slot-${rank}`}
+              className={`${cardTheme} ${cardPad} rounded-3xl relative overflow-hidden flex flex-col justify-between transition-all`}
+            >
+              {isFirst && (
+                <div className="absolute top-0 right-0 w-36 h-36 bg-gradient-to-br from-[#D4FC04]/20 to-transparent rounded-bl-full pointer-events-none" />
+              )}
+              {isSecond && (
+                <div className="absolute top-0 right-0 w-28 h-28 bg-slate-400/5 rounded-bl-full pointer-events-none" />
+              )}
+              {isThird && (
+                <div className="absolute top-0 right-0 w-28 h-28 bg-amber-700/10 rounded-bl-full pointer-events-none" />
+              )}
+
+              <div>
+                <div className="flex items-center justify-between mb-3.5">
+                  <span className={`flex items-center gap-1.5 px-3 py-1 rounded-xl text-[11px] font-black uppercase tracking-wider ${badgeClass}`}>
+                    {isFirst ? (
+                      <Crown className="w-3.5 h-3.5 fill-slate-950" />
+                    ) : isSecond ? (
+                      <Medal className="w-3.5 h-3.5 text-slate-300" />
+                    ) : isThird ? (
+                      <Medal className="w-3.5 h-3.5 text-amber-500" />
+                    ) : (
+                      <Trophy className="w-3.5 h-3.5 text-blue-400" />
+                    )}
+                    {badgeText}
                   </span>
-                  <span className="text-xs text-slate-400 font-bold uppercase tracking-wider">
-                    Total Scans
-                  </span>
+                  <span className={`text-lg font-black tabular-nums ${ordinalColor}`}>{ordinal}</span>
                 </div>
 
-                {/* Coverage progress */}
-                <div className="mt-4 space-y-1.5">
-                  <div className="flex justify-between text-xs font-bold text-slate-300">
-                    <span>{top2.distinct_checkpoints} of {kpis.totalCheckpoints} Points</span>
-                    <span className="text-blue-400 font-black">{top2.coverage_pct}% Coverage</span>
-                  </div>
-                  <div className="w-full bg-slate-800 h-2.5 rounded-full overflow-hidden">
-                    <div
-                      className="h-full bg-gradient-to-r from-blue-500 to-indigo-400 rounded-full transition-all duration-700"
-                      style={{ width: `${top2.coverage_pct}%` }}
-                    />
-                  </div>
-                </div>
+                {officer ? (
+                  <>
+                    <h3 className="text-lg lg:text-xl font-black text-white truncate">
+                      {officer.full_name}
+                    </h3>
+                    <p className={`text-xs font-mono mt-0.5 truncate ${isFirst ? 'text-[#D4FC04] font-bold' : 'text-slate-400'}`}>
+                      {officer.phone !== 'N/A' ? officer.phone : officer.email}
+                    </p>
 
-                {top2.last_scanned_location && (
-                  <p className="mt-4 text-[11px] text-slate-400 flex items-center gap-1.5 truncate">
-                    <MapPin className="w-3.5 h-3.5 text-blue-400 flex-shrink-0" />
-                    <span className="truncate">Last: {top2.last_scanned_location}</span>
-                  </p>
+                    <div className="mt-4 flex items-baseline gap-2">
+                      <span className={`text-3xl lg:text-4xl font-black tabular-nums ${isFirst ? 'text-[#D4FC04]' : 'text-white'}`}>
+                        {officer.total_scans}
+                      </span>
+                      <span className="text-[11px] text-slate-400 font-bold uppercase tracking-wider">
+                        {isFirst ? 'Total Scans Verified' : 'Total Scans'}
+                      </span>
+                    </div>
+
+                    <div className="mt-3.5 space-y-1.5">
+                      <div className="flex justify-between text-[11px] font-bold text-slate-300">
+                        <span>{officer.distinct_checkpoints} of {kpis.totalCheckpoints} Points</span>
+                        <span className={`${pctColor} font-black`}>{officer.coverage_pct}% Coverage</span>
+                      </div>
+                      <div className="w-full bg-slate-800/90 h-2 rounded-full overflow-hidden">
+                        <div
+                          className={`h-full bg-gradient-to-r ${barGradient} rounded-full transition-all duration-700`}
+                          style={{ width: `${officer.coverage_pct}%` }}
+                        />
+                      </div>
+                    </div>
+
+                    {officer.last_scanned_location && (
+                      <p className="mt-3.5 text-[11px] text-slate-400 flex items-center gap-1.5 truncate">
+                        <MapPin className={`w-3.5 h-3.5 flex-shrink-0 ${isFirst ? 'text-[#D4FC04]' : isThird ? 'text-amber-400' : 'text-blue-400'}`} />
+                        <span className="truncate">Last: {officer.last_scanned_location}</span>
+                      </p>
+                    )}
+                  </>
+                ) : (
+                  <div className="py-8 text-center text-slate-500 text-sm font-semibold">
+                    Awaiting officer check-in
+                  </div>
                 )}
-              </>
-            ) : (
-              <div className="py-8 text-center text-slate-500 text-sm font-semibold">
-                Awaiting officer check-in
               </div>
-            )}
-          </div>
-        </div>
-
-        {/* RANK #1 (GOLD CHAMPION - Center Stage - Tallest & Most Prominent) */}
-        <div
-          className={`bg-gradient-to-b from-[#0F2040] via-[#0A1628] to-[#050D1A] p-6 lg:p-7 rounded-3xl border-2 shadow-2xl relative overflow-hidden flex flex-col justify-between order-1 md:order-2 transform md:-translate-y-2 transition-all ${newScanFlash
-              ? 'border-[#D4FC04] ring-4 ring-[#D4FC04]/40 scale-[1.02]'
-              : 'border-[#D4FC04]/80 shadow-[#D4FC04]/10'
-            }`}
-        >
-          {/* Glowing aura */}
-          <div className="absolute top-0 right-0 w-40 h-40 bg-gradient-to-br from-[#D4FC04]/20 to-transparent rounded-bl-full pointer-events-none" />
-
-          <div>
-            <div className="flex items-center justify-between mb-4">
-              <span className="flex items-center gap-2 px-3.5 py-1.5 rounded-xl bg-[#D4FC04] text-slate-950 font-black text-xs uppercase tracking-wider shadow-md shadow-[#D4FC04]/30">
-                <Crown className="w-4 h-4 fill-slate-950" />
-                #1 PATROL LEADER
-              </span>
-              <span className="text-2xl font-black text-[#D4FC04] tabular-nums">1ST</span>
             </div>
-
-            {top1 ? (
-              <>
-                <h2 className="text-2xl lg:text-3xl font-black text-white tracking-tight truncate">
-                  {top1.full_name}
-                </h2>
-                <p className="text-xs text-[#D4FC04] font-mono font-bold mt-0.5">
-                  {top1.phone !== 'N/A' ? top1.phone : top1.email}
-                </p>
-
-                <div className="mt-5 flex items-baseline gap-2">
-                  <span className="text-5xl lg:text-6xl font-black text-[#D4FC04] tracking-tight">
-                    {top1.total_scans}
-                  </span>
-                  <span className="text-xs text-slate-300 font-extrabold uppercase tracking-wider">
-                    Total Scans Verified
-                  </span>
-                </div>
-
-                {/* Coverage progress */}
-                <div className="mt-4 space-y-1.5">
-                  <div className="flex justify-between text-xs font-bold text-slate-200">
-                    <span className="text-white font-extrabold">{top1.distinct_checkpoints} of {kpis.totalCheckpoints} Checkpoints</span>
-                    <span className="text-[#D4FC04] font-black">{top1.coverage_pct}% Perimeter</span>
-                  </div>
-                  <div className="w-full bg-slate-950 h-3 rounded-full overflow-hidden border border-slate-700/60 p-0.5">
-                    <div
-                      className="h-full bg-gradient-to-r from-emerald-400 via-[#D4FC04] to-[#D4FC04] rounded-full transition-all duration-700 shadow-md"
-                      style={{ width: `${top1.coverage_pct}%` }}
-                    />
-                  </div>
-                </div>
-
-                {top1.last_scanned_location && (
-                  <div className="mt-4 p-2.5 rounded-xl bg-slate-900/90 border border-slate-800 flex items-center justify-between text-xs">
-                    <span className="text-slate-400 flex items-center gap-1.5 truncate">
-                      <MapPin className="w-4 h-4 text-[#D4FC04] flex-shrink-0" />
-                      <strong className="text-slate-200 truncate">{top1.last_scanned_location}</strong>
-                    </span>
-                    <span className="px-2 py-0.5 rounded-md bg-emerald-500/20 text-emerald-400 font-bold text-[10px]">
-                      ACTIVE
-                    </span>
-                  </div>
-                )}
-              </>
-            ) : (
-              <div className="py-8 text-center text-slate-400 text-sm font-semibold">
-                Waiting for first patrol scan
-              </div>
-            )}
-          </div>
-        </div>
-
-        {/* RANK #3 (Bronze Medal - Right Podium) */}
-        <div className="bg-gradient-to-b from-slate-900 to-slate-950 p-6 rounded-3xl border border-slate-700/80 shadow-xl relative overflow-hidden flex flex-col justify-between order-3">
-          <div className="absolute top-0 right-0 w-32 h-32 bg-amber-700/10 rounded-bl-full pointer-events-none" />
-          <div>
-            <div className="flex items-center justify-between mb-4">
-              <span className="flex items-center gap-2 px-3 py-1 rounded-xl bg-slate-800 text-amber-200 border border-amber-800/40 text-xs font-black uppercase tracking-wider">
-                <Medal className="w-4 h-4 text-amber-500" />
-                #3 Third Place
-              </span>
-              <span className="text-xl font-black text-amber-500 tabular-nums">3RD</span>
-            </div>
-
-            {top3 ? (
-              <>
-                <h3 className="text-xl lg:text-2xl font-black text-white truncate">
-                  {top3.full_name}
-                </h3>
-                <p className="text-xs text-slate-400 font-mono mt-0.5">
-                  {top3.phone !== 'N/A' ? top3.phone : top3.email}
-                </p>
-
-                <div className="mt-5 flex items-baseline gap-2">
-                  <span className="text-4xl lg:text-5xl font-black text-white">
-                    {top3.total_scans}
-                  </span>
-                  <span className="text-xs text-slate-400 font-bold uppercase tracking-wider">
-                    Total Scans
-                  </span>
-                </div>
-
-                {/* Coverage progress */}
-                <div className="mt-4 space-y-1.5">
-                  <div className="flex justify-between text-xs font-bold text-slate-300">
-                    <span>{top3.distinct_checkpoints} of {kpis.totalCheckpoints} Points</span>
-                    <span className="text-amber-400 font-black">{top3.coverage_pct}% Coverage</span>
-                  </div>
-                  <div className="w-full bg-slate-800 h-2.5 rounded-full overflow-hidden">
-                    <div
-                      className="h-full bg-gradient-to-r from-amber-600 to-amber-400 rounded-full transition-all duration-700"
-                      style={{ width: `${top3.coverage_pct}%` }}
-                    />
-                  </div>
-                </div>
-
-                {top3.last_scanned_location && (
-                  <p className="mt-4 text-[11px] text-slate-400 flex items-center gap-1.5 truncate">
-                    <MapPin className="w-3.5 h-3.5 text-amber-400 flex-shrink-0" />
-                    <span className="truncate">Last: {top3.last_scanned_location}</span>
-                  </p>
-                )}
-              </>
-            ) : (
-              <div className="py-8 text-center text-slate-500 text-sm font-semibold">
-                Awaiting officer check-in
-              </div>
-            )}
-          </div>
-        </div>
+          )
+        })}
       </div>
       )}
 
