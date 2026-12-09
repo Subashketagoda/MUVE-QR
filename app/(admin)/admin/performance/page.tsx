@@ -32,6 +32,12 @@ import {
   EyeOff,
   LayoutGrid,
   BarChart3,
+  X,
+  Sparkles,
+  RotateCcw,
+  Target,
+  Lock,
+  Sun,
 } from 'lucide-react'
 import { toast } from 'sonner'
 import { supabase } from '@/lib/supabase/client'
@@ -51,7 +57,7 @@ export default function AdminPerformancePage() {
   const [loading, setLoading] = useState(true)
   const [timeframe, setTimeframe] = useState<'today' | '7d' | '30d' | 'all'>('today')
   const [isTvMode, setIsTvMode] = useState(false)
-  const [soundEnabled, setSoundEnabled] = useState(true)
+  const [soundEnabled, setSoundEnabled] = useState(false)
   const [currentTime, setCurrentTime] = useState<string>('')
   const [perfData, setPerfData] = useState<any>(null)
   const [lastUpdated, setLastUpdated] = useState<Date>(new Date())
@@ -67,13 +73,36 @@ export default function AdminPerformancePage() {
   const [tvRowLimit, setTvRowLimit] = useState<5 | 8 | 10 | 'all'>(8)
   const [tvViewSection, setTvViewSection] = useState<'all' | 'leaderboard' | 'analytics'>('all')
   const [tvAutoRotate, setTvAutoRotate] = useState(false)
+  const [tvAutoRotateMs, setTvAutoRotateMs] = useState<10000 | 15000 | 30000>(15000)
+  const [tvSortBy, setTvSortBy] = useState<'scans' | 'coverage' | 'score'>('scans')
   const [tvShowPodium, setTvShowPodium] = useState(true)
   const [tvShowTelemetry, setTvShowTelemetry] = useState(true)
+  const [tvShowScanBanner, setTvShowScanBanner] = useState(true)
+  const [tvShowTicker, setTvShowTicker] = useState(true)
+  const [tvShowMissedAlerts, setTvShowMissedAlerts] = useState(false)
+  const [tvPrivacyMode, setTvPrivacyMode] = useState(false)
+  const [tvDailyTarget, setTvDailyTarget] = useState<0 | 50 | 100 | 200 | 500>(0)
+  const [tvKeepAwake, setTvKeepAwake] = useState(true)
+  const [tvKioskHideBar, setTvKioskHideBar] = useState(false)
   const [tvDensity, setTvDensity] = useState<'compact' | 'standard' | 'large'>('standard')
   const [tvRefreshMs, setTvRefreshMs] = useState<3000 | 5000 | 10000 | 0>(3000)
   const [tvHideInactive, setTvHideInactive] = useState(false)
 
-  const prevTopScanCountRef = useRef<number>(0)
+  const [scanBanner, setScanBanner] = useState<{
+    officerName: string
+    location: string
+    totalScans: number
+    coveragePct: number
+    rank: number
+    extraCount: number
+    timestamp: string
+  } | null>(null)
+
+  const prevOfficerScansRef = useRef<Record<string, { scans: number; lastAt: string | null }>>({})
+  const hasInitializedRef = useRef<boolean>(false)
+  const tvPrefsLoadedRef = useRef<boolean>(false)
+  const bannerTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null)
+  const flashTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null)
   const tvContainerRef = useRef<HTMLDivElement>(null)
 
   // 1. Live Digital Clock (Updates every second for TV wall display)
@@ -94,7 +123,15 @@ export default function AdminPerformancePage() {
     return () => clearInterval(timer)
   }, [])
 
-  // 2. Play gentle celebration chime when leaderboard changes
+  // Cleanup banner/flash timers on unmount
+  useEffect(() => {
+    return () => {
+      if (bannerTimerRef.current) clearTimeout(bannerTimerRef.current)
+      if (flashTimerRef.current) clearTimeout(flashTimerRef.current)
+    }
+  }, [])
+
+  // 2. Play gentle celebration chime when leaderboard changes (only if explicitly unmuted)
   const playLiveChime = () => {
     if (!soundEnabled) return
     try {
@@ -129,14 +166,62 @@ export default function AdminPerformancePage() {
       })
       const data = await res.json()
       if (data.success) {
-        // Check if top scans updated to trigger visual glow and sound
-        const currentTopScans = data.officerLeaderboard?.[0]?.total_scans || 0
-        if (!isInitial && currentTopScans > prevTopScanCountRef.current && prevTopScanCountRef.current > 0) {
-          playLiveChime()
+        const leaderboard: any[] = data.officerLeaderboard || []
+        const nextMap: Record<string, { scans: number; lastAt: string | null }> = {}
+        const changedOfficers: Array<{ officer: any; rank: number }> = []
+
+        leaderboard.forEach((officer, idx) => {
+          nextMap[officer.id] = {
+            scans: officer.total_scans || 0,
+            lastAt: officer.last_scanned_at || null,
+          }
+
+          if (!isInitial && hasInitializedRef.current) {
+            const prev = prevOfficerScansRef.current[officer.id]
+            const increased = prev
+              ? (officer.total_scans || 0) > prev.scans
+              : (officer.total_scans || 0) > 0
+            if (increased) {
+              changedOfficers.push({ officer, rank: idx + 1 })
+            }
+          }
+        })
+
+        if (changedOfficers.length > 0) {
+          changedOfficers.sort((a, b) => {
+            const tA = a.officer.last_scanned_at ? new Date(a.officer.last_scanned_at).getTime() : 0
+            const tB = b.officer.last_scanned_at ? new Date(b.officer.last_scanned_at).getTime() : 0
+            return tB - tA
+          })
+
+          const featured = changedOfficers[0]
+          setScanBanner({
+            officerName: featured.officer.full_name || 'Officer',
+            location: featured.officer.last_scanned_location || 'Checkpoint Verified',
+            totalScans: featured.officer.total_scans || 0,
+            coveragePct: featured.officer.coverage_pct || 0,
+            rank: featured.rank,
+            extraCount: changedOfficers.length - 1,
+            timestamp: new Date().toLocaleTimeString('en-US', {
+              hour: '2-digit',
+              minute: '2-digit',
+              second: '2-digit',
+              hour12: true,
+            }),
+          })
+
+          if (bannerTimerRef.current) clearTimeout(bannerTimerRef.current)
+          bannerTimerRef.current = setTimeout(() => setScanBanner(null), 4500)
+
+          if (soundEnabled) playLiveChime()
+
           setNewScanFlash(true)
-          setTimeout(() => setNewScanFlash(false), 2500)
+          if (flashTimerRef.current) clearTimeout(flashTimerRef.current)
+          flashTimerRef.current = setTimeout(() => setNewScanFlash(false), 2500)
         }
-        prevTopScanCountRef.current = currentTopScans
+
+        prevOfficerScansRef.current = nextMap
+        hasInitializedRef.current = true
 
         setPerfData(data)
         setLastUpdated(new Date())
@@ -150,6 +235,8 @@ export default function AdminPerformancePage() {
 
   // Initial load when timeframe changes
   useEffect(() => {
+    hasInitializedRef.current = false
+    setScanBanner(null)
     fetchPerformance(true)
   }, [timeframe])
 
@@ -197,7 +284,7 @@ export default function AdminPerformancePage() {
     }
   }, [timeframe, soundEnabled, isTvMode, tvRefreshMs])
 
-  // 5. TV Mode Auto-Cycle between Leaderboard & Analytics views every 15s
+  // 5. TV Mode Auto-Cycle between Leaderboard & Analytics views
   useEffect(() => {
     if (!isTvMode || !tvAutoRotate) return
     if (tvViewSection === 'all') {
@@ -205,9 +292,139 @@ export default function AdminPerformancePage() {
     }
     const rotateTimer = setInterval(() => {
       setTvViewSection((prev) => (prev === 'leaderboard' ? 'analytics' : 'leaderboard'))
-    }, 15000)
+    }, tvAutoRotateMs)
     return () => clearInterval(rotateTimer)
-  }, [isTvMode, tvAutoRotate])
+  }, [isTvMode, tvAutoRotate, tvAutoRotateMs])
+
+  // 6. Load persisted TV preferences + support ?tv=1 auto-launch
+  useEffect(() => {
+    try {
+      const raw = localStorage.getItem('muve_tv_options_v1')
+      if (raw) {
+        const saved = JSON.parse(raw)
+        if (saved.timeframe) setTimeframe(saved.timeframe)
+        if (saved.tvRowLimit !== undefined) setTvRowLimit(saved.tvRowLimit)
+        if (saved.tvViewSection) setTvViewSection(saved.tvViewSection)
+        if (typeof saved.tvAutoRotate === 'boolean') setTvAutoRotate(saved.tvAutoRotate)
+        if (saved.tvAutoRotateMs) setTvAutoRotateMs(saved.tvAutoRotateMs)
+        if (saved.tvSortBy) setTvSortBy(saved.tvSortBy)
+        if (typeof saved.tvShowPodium === 'boolean') setTvShowPodium(saved.tvShowPodium)
+        if (typeof saved.tvShowTelemetry === 'boolean') setTvShowTelemetry(saved.tvShowTelemetry)
+        if (typeof saved.tvShowScanBanner === 'boolean') setTvShowScanBanner(saved.tvShowScanBanner)
+        if (typeof saved.tvShowTicker === 'boolean') setTvShowTicker(saved.tvShowTicker)
+        if (typeof saved.tvShowMissedAlerts === 'boolean') setTvShowMissedAlerts(saved.tvShowMissedAlerts)
+        if (typeof saved.tvPrivacyMode === 'boolean') setTvPrivacyMode(saved.tvPrivacyMode)
+        if (saved.tvDailyTarget !== undefined) setTvDailyTarget(saved.tvDailyTarget)
+        if (typeof saved.tvKeepAwake === 'boolean') setTvKeepAwake(saved.tvKeepAwake)
+        if (saved.tvDensity) setTvDensity(saved.tvDensity)
+        if (saved.tvRefreshMs !== undefined) setTvRefreshMs(saved.tvRefreshMs)
+        if (typeof saved.tvHideInactive === 'boolean') setTvHideInactive(saved.tvHideInactive)
+      }
+      const params = new URLSearchParams(window.location.search)
+      if (params.get('tv') === '1') {
+        setIsTvMode(true)
+      }
+    } catch (e) { }
+    tvPrefsLoadedRef.current = true
+  }, [])
+
+  // 7. Save TV preferences to localStorage
+  useEffect(() => {
+    if (!tvPrefsLoadedRef.current) return
+    try {
+      localStorage.setItem(
+        'muve_tv_options_v1',
+        JSON.stringify({
+          timeframe,
+          tvRowLimit,
+          tvViewSection,
+          tvAutoRotate,
+          tvAutoRotateMs,
+          tvSortBy,
+          tvShowPodium,
+          tvShowTelemetry,
+          tvShowScanBanner,
+          tvShowTicker,
+          tvShowMissedAlerts,
+          tvPrivacyMode,
+          tvDailyTarget,
+          tvKeepAwake,
+          tvDensity,
+          tvRefreshMs,
+          tvHideInactive,
+        })
+      )
+    } catch (e) { }
+  }, [
+    timeframe,
+    tvRowLimit,
+    tvViewSection,
+    tvAutoRotate,
+    tvAutoRotateMs,
+    tvSortBy,
+    tvShowPodium,
+    tvShowTelemetry,
+    tvShowScanBanner,
+    tvShowTicker,
+    tvShowMissedAlerts,
+    tvPrivacyMode,
+    tvDailyTarget,
+    tvKeepAwake,
+    tvDensity,
+    tvRefreshMs,
+    tvHideInactive,
+  ])
+
+  // 8. Screen Wake Lock API (keeps TV display awake)
+  useEffect(() => {
+    if (!isTvMode || !tvKeepAwake) return
+    let sentinel: any = null
+    let cancelled = false
+
+    const acquireWakeLock = async () => {
+      try {
+        const wl = (navigator as any)?.wakeLock
+        if (wl && !cancelled && document.visibilityState === 'visible') {
+          sentinel = await wl.request('screen')
+        }
+      } catch (e) { }
+    }
+
+    acquireWakeLock()
+    const onVisibility = () => {
+      if (document.visibilityState === 'visible') acquireWakeLock()
+    }
+    document.addEventListener('visibilitychange', onVisibility)
+
+    return () => {
+      cancelled = true
+      document.removeEventListener('visibilitychange', onVisibility)
+      try {
+        sentinel?.release?.()
+      } catch (e) { }
+    }
+  }, [isTvMode, tvKeepAwake])
+
+  const resetTvOptions = () => {
+    setTvRowLimit(8)
+    setTvViewSection('all')
+    setTvAutoRotate(false)
+    setTvAutoRotateMs(15000)
+    setTvSortBy('scans')
+    setTvShowPodium(true)
+    setTvShowTelemetry(true)
+    setTvShowScanBanner(true)
+    setTvShowTicker(true)
+    setTvShowMissedAlerts(false)
+    setTvPrivacyMode(false)
+    setTvDailyTarget(0)
+    setTvKeepAwake(true)
+    setTvKioskHideBar(false)
+    setTvDensity('standard')
+    setTvRefreshMs(3000)
+    setTvHideInactive(false)
+    toast.success('TV display options reset to defaults')
+  }
 
   // Fullscreen TV Mode Toggle
   const toggleFullscreen = () => {
@@ -220,6 +437,7 @@ export default function AdminPerformancePage() {
       } catch (e) { }
     } else {
       setIsTvMode(false)
+      setTvKioskHideBar(false)
       try {
         if (document.fullscreenElement) {
           document.exitFullscreen?.()
@@ -233,6 +451,7 @@ export default function AdminPerformancePage() {
     const handleFsChange = () => {
       if (!document.fullscreenElement) {
         setIsTvMode(false)
+        setTvKioskHideBar(false)
       }
     }
     document.addEventListener('fullscreenchange', handleFsChange)
@@ -298,20 +517,41 @@ export default function AdminPerformancePage() {
   }
 
   const officers = perfData?.officerLeaderboard || []
+  const sortedOfficers = useMemo(() => {
+    const list = [...officers]
+    if (!isTvMode || tvSortBy === 'scans') return list
+    if (tvSortBy === 'coverage') {
+      return list.sort((a: any, b: any) => b.coverage_pct - a.coverage_pct || b.total_scans - a.total_scans)
+    }
+    return list.sort((a: any, b: any) => b.score - a.score || b.total_scans - a.total_scans)
+  }, [officers, isTvMode, tvSortBy])
+
   const tvFilteredOfficers =
-    isTvMode && tvHideInactive ? officers.filter((o: any) => o.total_scans > 0) : officers
+    isTvMode && tvHideInactive ? sortedOfficers.filter((o: any) => o.total_scans > 0) : sortedOfficers
   const displayedOfficers = isTvMode
     ? tvRowLimit === 'all'
       ? tvFilteredOfficers
       : tvFilteredOfficers.slice(0, tvRowLimit)
-    : officers
+    : sortedOfficers
   const showLeaderboardSection = !isTvMode || tvViewSection === 'all' || tvViewSection === 'leaderboard'
   const showAnalyticsSection = !isTvMode || tvViewSection === 'all' || tvViewSection === 'analytics'
-  const top8Source = isTvMode && tvHideInactive ? tvFilteredOfficers : officers
+  const top8Source = isTvMode && tvHideInactive ? tvFilteredOfficers : sortedOfficers
   const top8Slots = Array.from(
     { length: isTvMode && tvHideInactive ? Math.min(8, top8Source.length) : 8 },
     (_, idx) => top8Source[idx] || null
   )
+  const recentScanners = useMemo(() => {
+    return officers
+      .filter((o: any) => o.total_scans > 0 && o.last_scanned_at)
+      .sort(
+        (a: any, b: any) =>
+          new Date(b.last_scanned_at).getTime() - new Date(a.last_scanned_at).getTime()
+      )
+      .slice(0, 8)
+  }, [officers])
+  const neglectedCheckpoints = perfData?.neglectedCheckpoints || []
+  const dailyTargetPct =
+    tvDailyTarget > 0 ? Math.min(100, Math.round((kpis.totalScans / tvDailyTarget) * 100)) : 0
 
   return (
     <div
@@ -322,8 +562,77 @@ export default function AdminPerformancePage() {
         }`}
     >
       {/* ============================================================
-          TOP TV LEADERBOARD COMMAND BAR (Large & High Contrast)
+          NEW SCAN TOAST / CELEBRATION BANNER (Silent / No Sound)
           ============================================================ */}
+      {scanBanner && (!isTvMode || tvShowScanBanner) && (
+        <div className="fixed top-5 left-1/2 -translate-x-1/2 z-[60] w-[92%] max-w-2xl pointer-events-auto animate-in fade-in slide-in-from-top-4 duration-300">
+          <div className="bg-gradient-to-r from-[#0F2040] via-[#0A1628] to-[#0F2040] text-white border-2 border-[#D4FC04] rounded-2xl px-5 py-3.5 shadow-2xl shadow-[#D4FC04]/25 flex items-center justify-between gap-4">
+            <div className="flex items-center gap-3.5 min-w-0">
+              <div className="w-11 h-11 rounded-2xl bg-[#D4FC04] text-slate-950 flex items-center justify-center flex-shrink-0 shadow-lg shadow-[#D4FC04]/30 animate-pulse">
+                <Sparkles className="w-5 h-5" />
+              </div>
+              <div className="min-w-0">
+                <div className="flex flex-wrap items-center gap-2">
+                  <span className="px-2 py-0.5 rounded-md bg-[#D4FC04]/20 border border-[#D4FC04]/50 text-[#D4FC04] text-[10px] font-black uppercase tracking-wider">
+                    NEW SCAN VERIFIED
+                  </span>
+                  <span className="px-2 py-0.5 rounded-md bg-blue-500/20 text-blue-300 text-[10px] font-black">
+                    RANK #{scanBanner.rank}
+                  </span>
+                  {scanBanner.extraCount > 0 && (
+                    <span className="px-2 py-0.5 rounded-md bg-emerald-500/20 text-emerald-300 text-[10px] font-bold">
+                      +{scanBanner.extraCount} more
+                    </span>
+                  )}
+                  <span className="text-[11px] font-mono text-slate-400">{scanBanner.timestamp}</span>
+                </div>
+                <p className="text-base sm:text-lg font-black text-white truncate mt-0.5">
+                  {scanBanner.officerName}
+                  <span className="text-slate-400 font-semibold text-sm"> · {scanBanner.totalScans} scans ({scanBanner.coveragePct}%)</span>
+                </p>
+                <p className="text-xs text-slate-300 flex items-center gap-1.5 truncate">
+                  <MapPin className="w-3.5 h-3.5 text-[#D4FC04] flex-shrink-0" />
+                  <span className="truncate">{scanBanner.location}</span>
+                </p>
+              </div>
+            </div>
+
+            <button
+              onClick={() => setScanBanner(null)}
+              className="p-1.5 rounded-xl bg-slate-800/80 hover:bg-slate-700 text-slate-300 hover:text-white transition-colors flex-shrink-0 cursor-pointer"
+              title="Dismiss banner"
+            >
+              <X className="w-4 h-4" />
+            </button>
+          </div>
+        </div>
+      )}
+
+      {/* ============================================================
+          TOP TV LEADERBOARD COMMAND BAR (Hidden in Kiosk Mode)
+          ============================================================ */}
+      {isTvMode && tvKioskHideBar ? (
+        <div className="fixed top-3 right-4 z-50 flex items-center gap-2 opacity-35 hover:opacity-100 transition-opacity">
+          <div className="px-3 py-1.5 rounded-xl bg-slate-950/90 border border-slate-700 text-[#D4FC04] font-mono text-xs font-black flex items-center gap-1.5 shadow-lg">
+            <Clock className="w-3.5 h-3.5" />
+            <span>{currentTime}</span>
+          </div>
+          <button
+            onClick={() => setTvKioskHideBar(false)}
+            className="px-3 py-1.5 rounded-xl bg-slate-900/95 hover:bg-slate-800 border border-slate-700 text-xs font-bold text-white flex items-center gap-1.5 shadow-lg cursor-pointer"
+          >
+            <SlidersHorizontal className="w-3.5 h-3.5 text-[#D4FC04]" />
+            <span>Controls</span>
+          </button>
+          <button
+            onClick={toggleFullscreen}
+            className="px-3 py-1.5 rounded-xl bg-blue-600/90 hover:bg-blue-500 text-xs font-bold text-white flex items-center gap-1.5 shadow-lg cursor-pointer"
+          >
+            <Minimize2 className="w-3.5 h-3.5" />
+            <span>Exit TV</span>
+          </button>
+        </div>
+      ) : (
       <div
         className={`relative overflow-hidden p-5 lg:p-7 rounded-3xl border transition-all ${newScanFlash
             ? 'bg-gradient-to-r from-blue-900 via-indigo-900 to-slate-900 border-[#D4FC04] shadow-2xl shadow-[#D4FC04]/20'
@@ -452,12 +761,13 @@ export default function AdminPerformancePage() {
           )}
         </div>
       </div>
+      )}
 
       {/* ============================================================
           TV MODE CUSTOMIZATION OPTIONS BAR
           ============================================================ */}
-      {isTvMode && showTvOptions && (
-        <div className="bg-[#0A1628]/95 border border-slate-800 rounded-2xl p-4 shadow-xl flex flex-wrap items-center justify-between gap-4">
+      {isTvMode && showTvOptions && !tvKioskHideBar && (
+        <div className="bg-[#0A1628]/95 border border-slate-800 rounded-2xl p-4 shadow-xl space-y-3">
           <div className="flex flex-wrap items-center gap-4">
             {/* Top N Rows */}
             <div className="flex items-center gap-2">
@@ -473,6 +783,31 @@ export default function AdminPerformancePage() {
                       }`}
                   >
                     {limit === 'all' ? 'All' : `Top ${limit}`}
+                  </button>
+                ))}
+              </div>
+            </div>
+
+            {/* Sort By */}
+            <div className="flex items-center gap-2">
+              <span className="text-[11px] font-black uppercase tracking-wider text-slate-400">Sort</span>
+              <div className="bg-slate-900 p-1 rounded-xl border border-slate-800 flex items-center gap-1">
+                {(
+                  [
+                    { id: 'scans', label: 'Scans' },
+                    { id: 'coverage', label: 'Coverage' },
+                    { id: 'score', label: 'Score' },
+                  ] as const
+                ).map((s) => (
+                  <button
+                    key={s.id}
+                    onClick={() => setTvSortBy(s.id)}
+                    className={`px-2.5 py-1 text-xs font-bold rounded-lg transition-all cursor-pointer ${tvSortBy === s.id
+                        ? 'bg-indigo-600 text-white font-black'
+                        : 'text-slate-400 hover:text-white hover:bg-slate-800'
+                      }`}
+                  >
+                    {s.label}
                   </button>
                 ))}
               </div>
@@ -513,11 +848,27 @@ export default function AdminPerformancePage() {
                       ? 'bg-emerald-500/20 text-emerald-300 border border-emerald-500/40 font-black'
                       : 'text-slate-400 hover:text-white hover:bg-slate-800'
                     }`}
-                  title="Auto-rotate Leaderboard and Charts every 15s"
+                  title="Auto-rotate Leaderboard and Charts"
                 >
                   {tvAutoRotate ? <Pause className="w-3.5 h-3.5" /> : <Play className="w-3.5 h-3.5" />}
                   <span>Auto-Cycle</span>
                 </button>
+                {tvAutoRotate && (
+                  <div className="flex items-center gap-0.5 pl-1 border-l border-slate-800">
+                    {([10000, 15000, 30000] as const).map((ms) => (
+                      <button
+                        key={ms}
+                        onClick={() => setTvAutoRotateMs(ms)}
+                        className={`px-2 py-1 text-[11px] font-bold rounded-md cursor-pointer ${tvAutoRotateMs === ms
+                            ? 'bg-emerald-500 text-slate-950 font-black'
+                            : 'text-slate-400 hover:text-white'
+                          }`}
+                      >
+                        {ms / 1000}s
+                      </button>
+                    ))}
+                  </div>
+                )}
               </div>
             </div>
 
@@ -573,43 +924,235 @@ export default function AdminPerformancePage() {
                 ))}
               </div>
             </div>
+
+            {/* Daily Scan Target */}
+            <div className="flex items-center gap-2">
+              <span className="text-[11px] font-black uppercase tracking-wider text-slate-400 flex items-center gap-1">
+                <Target className="w-3 h-3 text-[#D4FC04]" />
+                Goal
+              </span>
+              <div className="bg-slate-900 p-1 rounded-xl border border-slate-800 flex items-center gap-1">
+                {([0, 50, 100, 200, 500] as const).map((goal) => (
+                  <button
+                    key={goal}
+                    onClick={() => setTvDailyTarget(goal)}
+                    className={`px-2 py-1 text-xs font-bold rounded-lg transition-all cursor-pointer ${tvDailyTarget === goal
+                        ? 'bg-[#D4FC04] text-slate-950 font-black'
+                        : 'text-slate-400 hover:text-white hover:bg-slate-800'
+                      }`}
+                  >
+                    {goal === 0 ? 'Off' : goal}
+                  </button>
+                ))}
+              </div>
+            </div>
           </div>
 
-          {/* Quick Toggles */}
-          <div className="flex flex-wrap items-center gap-2">
-            <button
-              onClick={() => setTvShowTelemetry((v) => !v)}
-              className={`px-3 py-1.5 rounded-xl text-xs font-bold border transition-all flex items-center gap-1.5 cursor-pointer ${tvShowTelemetry
-                  ? 'bg-slate-800 border-slate-700 text-white'
-                  : 'bg-slate-900 border-slate-800 text-slate-500'
-                }`}
-            >
-              {tvShowTelemetry ? <Eye className="w-3.5 h-3.5 text-[#D4FC04]" /> : <EyeOff className="w-3.5 h-3.5" />}
-              <span>KPI Strip</span>
-            </button>
+          {/* Row 2: Quick Toggles & Wallboard Utilities */}
+          <div className="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-slate-800/80">
+            <div className="flex flex-wrap items-center gap-2">
+              <button
+                onClick={() => setTvShowTelemetry((v) => !v)}
+                className={`px-3 py-1.5 rounded-xl text-xs font-bold border transition-all flex items-center gap-1.5 cursor-pointer ${tvShowTelemetry
+                    ? 'bg-slate-800 border-slate-700 text-white'
+                    : 'bg-slate-900 border-slate-800 text-slate-500'
+                  }`}
+              >
+                {tvShowTelemetry ? <Eye className="w-3.5 h-3.5 text-[#D4FC04]" /> : <EyeOff className="w-3.5 h-3.5" />}
+                <span>KPI Strip</span>
+              </button>
 
-            <button
-              onClick={() => setTvShowPodium((v) => !v)}
-              className={`px-3 py-1.5 rounded-xl text-xs font-bold border transition-all flex items-center gap-1.5 cursor-pointer ${tvShowPodium
-                  ? 'bg-slate-800 border-slate-700 text-white'
-                  : 'bg-slate-900 border-slate-800 text-slate-500'
-                }`}
-            >
-              {tvShowPodium ? <Eye className="w-3.5 h-3.5 text-[#D4FC04]" /> : <EyeOff className="w-3.5 h-3.5" />}
-              <span>Top 8 Podium</span>
-            </button>
+              <button
+                onClick={() => setTvShowPodium((v) => !v)}
+                className={`px-3 py-1.5 rounded-xl text-xs font-bold border transition-all flex items-center gap-1.5 cursor-pointer ${tvShowPodium
+                    ? 'bg-slate-800 border-slate-700 text-white'
+                    : 'bg-slate-900 border-slate-800 text-slate-500'
+                  }`}
+              >
+                {tvShowPodium ? <Eye className="w-3.5 h-3.5 text-[#D4FC04]" /> : <EyeOff className="w-3.5 h-3.5" />}
+                <span>Top 8 Podium</span>
+              </button>
 
-            <button
-              onClick={() => setTvHideInactive((v) => !v)}
-              className={`px-3 py-1.5 rounded-xl text-xs font-bold border transition-all flex items-center gap-1.5 cursor-pointer ${tvHideInactive
-                  ? 'bg-emerald-500/20 border-emerald-500/40 text-emerald-300'
-                  : 'bg-slate-900 border-slate-800 text-slate-400 hover:text-white'
-                }`}
-              title="Hide standby officers with 0 scans"
-            >
-              <span>Active Only</span>
-            </button>
+              <button
+                onClick={() => setTvShowScanBanner((v) => !v)}
+                className={`px-3 py-1.5 rounded-xl text-xs font-bold border transition-all flex items-center gap-1.5 cursor-pointer ${tvShowScanBanner
+                    ? 'bg-slate-800 border-slate-700 text-white'
+                    : 'bg-slate-900 border-slate-800 text-slate-500'
+                  }`}
+                title="Show silent live celebration banner when a new scan arrives"
+              >
+                <Sparkles className={`w-3.5 h-3.5 ${tvShowScanBanner ? 'text-[#D4FC04]' : 'text-slate-500'}`} />
+                <span>Scan Banner</span>
+              </button>
+
+              <button
+                onClick={() => setTvShowTicker((v) => !v)}
+                className={`px-3 py-1.5 rounded-xl text-xs font-bold border transition-all flex items-center gap-1.5 cursor-pointer ${tvShowTicker
+                    ? 'bg-slate-800 border-slate-700 text-white'
+                    : 'bg-slate-900 border-slate-800 text-slate-500'
+                  }`}
+                title="Show live recent scan ticker strip"
+              >
+                <Radio className={`w-3.5 h-3.5 ${tvShowTicker ? 'text-emerald-400' : 'text-slate-500'}`} />
+                <span>Live Ticker</span>
+              </button>
+
+              <button
+                onClick={() => setTvShowMissedAlerts((v) => !v)}
+                className={`px-3 py-1.5 rounded-xl text-xs font-bold border transition-all flex items-center gap-1.5 cursor-pointer ${tvShowMissedAlerts
+                    ? 'bg-amber-500/20 border-amber-500/40 text-amber-300'
+                    : 'bg-slate-900 border-slate-800 text-slate-400 hover:text-white'
+                  }`}
+                title="Show unvisited checkpoints warning strip"
+              >
+                <AlertTriangle className="w-3.5 h-3.5" />
+                <span>Missed Alerts</span>
+              </button>
+
+              <button
+                onClick={() => setTvHideInactive((v) => !v)}
+                className={`px-3 py-1.5 rounded-xl text-xs font-bold border transition-all flex items-center gap-1.5 cursor-pointer ${tvHideInactive
+                    ? 'bg-emerald-500/20 border-emerald-500/40 text-emerald-300'
+                    : 'bg-slate-900 border-slate-800 text-slate-400 hover:text-white'
+                  }`}
+                title="Hide standby officers with 0 scans"
+              >
+                <span>Active Only</span>
+              </button>
+
+              <button
+                onClick={() => setTvPrivacyMode((v) => !v)}
+                className={`px-3 py-1.5 rounded-xl text-xs font-bold border transition-all flex items-center gap-1.5 cursor-pointer ${tvPrivacyMode
+                    ? 'bg-blue-500/20 border-blue-500/40 text-blue-300'
+                    : 'bg-slate-900 border-slate-800 text-slate-400 hover:text-white'
+                  }`}
+                title="Hide phone numbers and emails for public wall TVs"
+              >
+                <Lock className="w-3.5 h-3.5" />
+                <span>Hide Contacts</span>
+              </button>
+
+              <button
+                onClick={() => setTvKeepAwake((v) => !v)}
+                className={`px-3 py-1.5 rounded-xl text-xs font-bold border transition-all flex items-center gap-1.5 cursor-pointer ${tvKeepAwake
+                    ? 'bg-slate-800 border-slate-700 text-amber-300'
+                    : 'bg-slate-900 border-slate-800 text-slate-500'
+                  }`}
+                title="Keep screen awake using Wake Lock API"
+              >
+                <Sun className="w-3.5 h-3.5" />
+                <span>Keep Awake</span>
+              </button>
+            </div>
+
+            <div className="flex items-center gap-2">
+              <button
+                onClick={() => setTvKioskHideBar(true)}
+                className="px-3 py-1.5 rounded-xl text-xs font-bold border bg-slate-900 border-slate-700 text-slate-300 hover:text-white hover:bg-slate-800 transition-all flex items-center gap-1.5 cursor-pointer"
+                title="Hide header & options bar for pure wall TV display"
+              >
+                <Maximize2 className="w-3.5 h-3.5 text-[#D4FC04]" />
+                <span>Kiosk View</span>
+              </button>
+
+              <button
+                onClick={resetTvOptions}
+                className="px-3 py-1.5 rounded-xl text-xs font-bold border bg-slate-900 border-slate-800 text-slate-400 hover:text-white hover:bg-slate-800 transition-all flex items-center gap-1.5 cursor-pointer"
+                title="Reset all TV options to defaults"
+              >
+                <RotateCcw className="w-3.5 h-3.5" />
+                <span>Reset</span>
+              </button>
+            </div>
           </div>
+        </div>
+      )}
+
+      {/* ============================================================
+          TV DAILY GOAL PROGRESS STRIP (Optional Target Bar)
+          ============================================================ */}
+      {isTvMode && tvDailyTarget > 0 && (
+        <div className="bg-[#0A1628] border border-slate-800 rounded-2xl px-5 py-3.5 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+          <div className="flex items-center gap-3">
+            <div className="w-9 h-9 rounded-xl bg-[#D4FC04]/15 border border-[#D4FC04]/40 text-[#D4FC04] flex items-center justify-center flex-shrink-0">
+              <Target className="w-4 h-4" />
+            </div>
+            <div>
+              <p className="text-[11px] font-black uppercase tracking-wider text-slate-400">
+                Scan Target Progress ({timeframe.toUpperCase()})
+              </p>
+              <p className="text-sm font-black text-white tabular-nums">
+                {kpis.totalScans} / {tvDailyTarget} scans{' '}
+                <span className="text-[#D4FC04]">({dailyTargetPct}%)</span>
+              </p>
+            </div>
+          </div>
+          <div className="flex-1 max-w-xl flex items-center gap-3">
+            <div className="flex-1 h-3 bg-slate-900 rounded-full overflow-hidden border border-slate-800">
+              <div
+                className="h-full bg-gradient-to-r from-emerald-400 via-[#D4FC04] to-[#D4FC04] rounded-full transition-all duration-700"
+                style={{ width: `${dailyTargetPct}%` }}
+              />
+            </div>
+            <span className="text-xs font-bold text-slate-400 tabular-nums whitespace-nowrap">
+              {kpis.totalScans >= tvDailyTarget
+                ? 'Target Reached!'
+                : `${tvDailyTarget - kpis.totalScans} remaining`}
+            </span>
+          </div>
+        </div>
+      )}
+
+      {/* ============================================================
+          TV LIVE SCAN TICKER STRIP (Recent Activity Feed)
+          ============================================================ */}
+      {isTvMode && tvShowTicker && recentScanners.length > 0 && (
+        <div className="bg-slate-900/90 border border-slate-800 rounded-2xl px-4 py-2.5 flex items-center gap-3 overflow-x-auto">
+          <span className="flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-emerald-500/15 border border-emerald-500/30 text-emerald-300 text-[10px] font-black uppercase tracking-wider flex-shrink-0">
+            <span className="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-ping" />
+            LIVE FEED
+          </span>
+          <div className="flex items-center gap-3 overflow-x-auto no-scrollbar">
+            {recentScanners.map((o: any) => (
+              <div
+                key={`ticker-${o.id}`}
+                className="flex items-center gap-2 px-3 py-1 rounded-xl bg-slate-950/80 border border-slate-800/80 text-xs whitespace-nowrap flex-shrink-0"
+              >
+                <span className="font-black text-white">{o.full_name}</span>
+                <span className="text-slate-500">→</span>
+                <span className="text-[#D4FC04] font-bold flex items-center gap-1">
+                  <MapPin className="w-3 h-3" />
+                  {o.last_scanned_location || 'Checkpoint'}
+                </span>
+                <span className="text-slate-500 font-mono text-[10px]">
+                  {new Date(o.last_scanned_at).toLocaleTimeString([], {
+                    hour: '2-digit',
+                    minute: '2-digit',
+                  })}
+                </span>
+              </div>
+            ))}
+          </div>
+        </div>
+      )}
+
+      {/* ============================================================
+          TV MISSED / UNVISITED CHECKPOINTS ALERT STRIP
+          ============================================================ */}
+      {isTvMode && tvShowMissedAlerts && neglectedCheckpoints.length > 0 && (
+        <div className="bg-amber-950/40 border border-amber-500/40 rounded-2xl px-4 py-3 flex flex-wrap items-center gap-2.5">
+          <span className="flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-amber-500/20 text-amber-300 text-[11px] font-black uppercase tracking-wider flex-shrink-0">
+            <AlertTriangle className="w-3.5 h-3.5" />
+            Unvisited ({neglectedCheckpoints.length})
+          </span>
+          {neglectedCheckpoints.map((cp: any) => (
+            <span
+              key={`missed-${cp.id}`}
+              className="px-2.5 py-1 rounded-lg bg-slate-950/70 border border-amber-500/30 text-xs font-bold text-amber-200"
+            >
+              {cp.location_name}
+            </span>
+          ))}
         </div>
       )}
 
@@ -766,9 +1309,11 @@ export default function AdminPerformancePage() {
                     <h3 className="text-lg lg:text-xl font-black text-white truncate">
                       {officer.full_name}
                     </h3>
-                    <p className={`text-xs font-mono mt-0.5 truncate ${isFirst ? 'text-[#D4FC04] font-bold' : 'text-slate-400'}`}>
-                      {officer.phone !== 'N/A' ? officer.phone : officer.email}
-                    </p>
+                    {!(isTvMode && tvPrivacyMode) && (
+                      <p className={`text-xs font-mono mt-0.5 truncate ${isFirst ? 'text-[#D4FC04] font-bold' : 'text-slate-400'}`}>
+                        {officer.phone !== 'N/A' ? officer.phone : officer.email}
+                      </p>
+                    )}
 
                     <div className="mt-4 flex items-baseline gap-2">
                       <span className={`text-3xl lg:text-4xl font-black tabular-nums ${isFirst ? 'text-[#D4FC04]' : 'text-white'}`}>
@@ -880,7 +1425,7 @@ export default function AdminPerformancePage() {
                   }`}
               >
                 <th className="py-4 px-6 text-center w-20">Rank</th>
-                <th className="py-4 px-6">Staff Member & Contact</th>
+                <th className="py-4 px-6">{isTvMode && tvPrivacyMode ? 'Staff Member' : 'Staff Member & Contact'}</th>
                 <th className="py-4 px-6 text-center">Total Scans</th>
                 <th className="py-4 px-6">Checkpoint Coverage</th>
                 <th className="py-4 px-6 text-center">Coverage %</th>
@@ -946,9 +1491,11 @@ export default function AdminPerformancePage() {
                             <p className={`font-black ${nameSizeClass} leading-tight`}>
                               {officer.full_name}
                             </p>
-                            <p className="text-xs text-slate-400 font-mono mt-0.5">
-                              {officer.phone !== 'N/A' ? officer.phone : officer.email}
-                            </p>
+                            {!(isTvMode && tvPrivacyMode) && (
+                              <p className="text-xs text-slate-400 font-mono mt-0.5">
+                                {officer.phone !== 'N/A' ? officer.phone : officer.email}
+                              </p>
+                            )}
                           </div>
                         </div>
                       </td>
