@@ -19,7 +19,7 @@ self.addEventListener('push', (event) => {
   let payload = {
     title: '🚨 MUVE Facility Alert',
     body: 'New activity requires your attention.',
-    url: '/app/tasks',
+    url: '/app/incidents',
     tag: `muve-alert-${Date.now()}`,
   }
 
@@ -42,7 +42,7 @@ self.addEventListener('push', (event) => {
     requireInteraction: true,
     silent: false,
     data: {
-      url: payload.url || '/app/tasks',
+      url: payload.url || '/app/incidents',
       payload,
       dateOfArrival: Date.now(),
     },
@@ -77,7 +77,7 @@ self.addEventListener('notificationclick', (event) => {
 
   if (event.action === 'dismiss') return
 
-  const targetUrl = event.notification.data?.url || '/app/tasks'
+  const targetUrl = event.notification.data?.url || '/app/incidents'
 
   event.waitUntil(
     self.clients
@@ -115,7 +115,7 @@ self.addEventListener('message', (event) => {
       renotify: true,
       requireInteraction: true,
       silent: false,
-      data: data || { url: url || '/app/tasks' },
+      data: data || { url: url || '/app/incidents' },
       actions: [
         { action: 'open', title: '👁 View Now' },
         { action: 'dismiss', title: 'Dismiss' },

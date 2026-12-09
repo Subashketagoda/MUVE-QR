@@ -67,7 +67,7 @@ export async function sendPushToAllStaff(payload: PushNotificationPayload, targe
   const payloadString = JSON.stringify({
     title: payload.title,
     body: payload.body,
-    url: payload.url || '/app/tasks',
+    url: payload.url || '/app/incidents',
     tag: payload.tag || `muve-alert-${Date.now()}`,
     category: payload.category || 'maintenance',
     priority: payload.priority || 'high',

@@ -4,6 +4,7 @@ import { INITIAL_QR_CODES, INITIAL_SCANS, INITIAL_SETTINGS, INITIAL_USERS, INITI
 import { QRCodeRow, ScanLogRow, ScanStatus } from '@/types/database'
 import { nanoid } from 'nanoid'
 import { getAllTodosFromStore, updateTodoInStore } from '@/lib/todos-store'
+import { extractCleanQrToken } from '@/lib/qr-token'
 
 function getDistanceMeters(lat1: number, lon1: number, lat2: number, lon2: number): number {
   const R = 6371e3
@@ -35,12 +36,8 @@ export async function POST(req: NextRequest) {
     const isUUID = (val: string) =>
       /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(val || '')
 
-    // Extract clean token if a full URL was scanned
-    let cleanToken = (qrToken || '').trim()
-    if (cleanToken.includes('/')) {
-      const parts = cleanToken.split('/')
-      cleanToken = parts[parts.length - 1].split('?')[0].trim()
-    }
+    // Extract clean token if a full URL (e.g. https://muveqr.app/scan/...) was scanned
+    const cleanToken = extractCleanQrToken(qrToken)
 
     let targetQR: QRCodeRow | null = null
     let currentUserId = reqUserId || '00000000-0000-0000-0000-000000000002'
@@ -357,6 +354,7 @@ export async function POST(req: NextRequest) {
         id: scanId,
         user: currentUserName,
         qr: qr.name,
+        token: qr.token,
         location: qr.location_name,
         timestamp: scanTimestamp,
         status: 'success',

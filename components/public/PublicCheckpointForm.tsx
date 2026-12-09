@@ -18,6 +18,7 @@ import {
   User,
   Phone,
   Building,
+  QrCode,
 } from 'lucide-react'
 import { Logo } from '@/components/shared/Logo'
 
@@ -176,12 +177,21 @@ export const PublicCheckpointForm: React.FC<PublicCheckpointFormProps> = ({ toke
         <p className="text-sm text-slate-400 max-w-sm mt-2">
           {error || 'This QR code token is not active in the MUVE facility system.'}
         </p>
-        <Link
-          href="/login"
-          className="mt-6 px-6 py-2.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-white font-bold text-xs"
-        >
-          Staff & Guard Login
-        </Link>
+        <div className="mt-6 flex flex-wrap items-center justify-center gap-2.5">
+          <Link
+            href="/scan"
+            className="px-5 py-2.5 rounded-xl bg-[#D4FC04] hover:bg-[#c2e803] text-slate-950 font-black text-xs flex items-center gap-1.5"
+          >
+            <QrCode className="w-3.5 h-3.5" />
+            <span>Scan Another QR</span>
+          </Link>
+          <Link
+            href="/login"
+            className="px-5 py-2.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-white font-bold text-xs"
+          >
+            Staff & Guard Login
+          </Link>
+        </div>
       </div>
     )
   }
@@ -225,16 +235,23 @@ export const PublicCheckpointForm: React.FC<PublicCheckpointFormProps> = ({ toke
             </div>
           </div>
 
-          <div className="pt-2">
+          <div className="pt-2 space-y-2">
             <button
               onClick={() => {
                 setSubmittedTicket(null)
                 setDescription('')
               }}
-              className="w-full py-3 rounded-xl bg-slate-800 hover:bg-slate-700 text-white font-bold text-xs transition-all"
+              className="w-full py-3 rounded-xl bg-slate-800 hover:bg-slate-700 text-white font-bold text-xs transition-all cursor-pointer"
             >
               Submit Another Report at this Point
             </button>
+            <Link
+              href="/scan"
+              className="w-full py-2.5 rounded-xl bg-slate-900 hover:bg-slate-800 border border-slate-700 text-slate-300 font-bold text-xs flex items-center justify-center gap-1.5 transition-all"
+            >
+              <QrCode className="w-3.5 h-3.5 text-[#D4FC04]" />
+              <span>Scan Another Checkpoint QR</span>
+            </Link>
           </div>
 
           <div className="pt-2 border-t border-slate-800/80 text-center">
@@ -254,9 +271,18 @@ export const PublicCheckpointForm: React.FC<PublicCheckpointFormProps> = ({ toke
         {/* Top Header */}
         <div className="flex items-center justify-between pb-3 border-b border-slate-800/80">
           <Logo size="sm" showSubtitle={true} subtitleText="FACILITY SERVICES" />
-          <span className="px-2.5 py-1 text-[10px] font-extrabold uppercase tracking-wider rounded-full bg-[#D4FC04]/20 text-[#D4FC04] border border-[#D4FC04]/30">
-            Public Access
-          </span>
+          <div className="flex items-center gap-2">
+            <Link
+              href="/scan"
+              className="px-2.5 py-1 text-[10px] font-bold rounded-full bg-slate-900 hover:bg-slate-800 text-slate-300 border border-slate-700 flex items-center gap-1 transition"
+            >
+              <QrCode className="w-3 h-3 text-[#D4FC04]" />
+              <span>Change Point</span>
+            </Link>
+            <span className="px-2.5 py-1 text-[10px] font-extrabold uppercase tracking-wider rounded-full bg-[#D4FC04]/20 text-[#D4FC04] border border-[#D4FC04]/30">
+              Public Access
+            </span>
+          </div>
         </div>
 
         {/* Verified Location Card (Top Badge) */}

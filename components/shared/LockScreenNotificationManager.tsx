@@ -603,15 +603,25 @@ export function LockScreenNotificationManager() {
                     onClick={async () => {
                       const alertId = incomingAlert.id
                       try {
-                        await fetch('/api/todos', {
-                          method: 'PUT',
-                          headers: { 'Content-Type': 'application/json' },
-                          body: JSON.stringify({
-                            id: alertId,
-                            title: incomingAlert.title,
-                            status: 'completed',
+                        await Promise.allSettled([
+                          fetch('/api/todos', {
+                            method: 'PUT',
+                            headers: { 'Content-Type': 'application/json' },
+                            body: JSON.stringify({
+                              id: alertId,
+                              title: incomingAlert.title,
+                              status: 'completed',
+                            }),
                           }),
-                        })
+                          fetch('/api/notifications', {
+                            method: 'PUT',
+                            headers: { 'Content-Type': 'application/json' },
+                            body: JSON.stringify({
+                              id: alertId,
+                              is_read: true,
+                            }),
+                          }),
+                        ])
                         toast.success('Incident marked as resolved & completed!')
                         if (typeof window !== 'undefined' && 'BroadcastChannel' in window) {
                           const bc = new BroadcastChannel('muve_todos_bus')

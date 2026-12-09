@@ -2,6 +2,7 @@
 
 import React, { useEffect, useState, useRef, useCallback } from 'react'
 import Link from 'next/link'
+import { useRouter } from 'next/navigation'
 import { Html5Qrcode, CameraDevice } from 'html5-qrcode'
 import { Logo } from '@/components/shared/Logo'
 import {
@@ -19,6 +20,7 @@ import {
   Flashlight,
   FlashlightOff,
   ShieldCheck,
+  ShieldAlert,
   AlertTriangle,
   QrCode,
   X,
@@ -26,14 +28,17 @@ import {
 } from 'lucide-react'
 import QRCode from 'qrcode'
 import { toast } from 'sonner'
+import { extractCleanQrToken } from '@/lib/qr-token'
 
 export default function UserScanPage() {
+  const router = useRouter()
   const [scannerActive, setScannerActive] = useState(false)
   const [cameraLoading, setCameraLoading] = useState(false)
   const [cameraError, setCameraError] = useState<string | null>(null)
   const [scanning, setScanning] = useState(false)
   const [scanResult, setScanResult] = useState<any>(null)
   const [scanError, setScanError] = useState<string | null>(null)
+  const [scanMode, setScanMode] = useState<'patrol' | 'report'>('patrol')
 
   // Continuous patrol mode and countdown
   const [continuousMode, setContinuousMode] = useState(true)
@@ -57,6 +62,11 @@ export default function UserScanPage() {
   const lastScannedTokenRef = useRef<string | null>(null)
   const lastScannedTimeRef = useRef<number>(0)
   const autoResumeTimerRef = useRef<any>(null)
+  const scanModeRef = useRef<'patrol' | 'report'>('patrol')
+
+  useEffect(() => {
+    scanModeRef.current = scanMode
+  }, [scanMode])
 
   // Safely stop scanner without leaving camera hardware locked
   const stopScanner = useCallback(async () => {
@@ -324,6 +334,14 @@ export default function UserScanPage() {
 
   // Initial load
   useEffect(() => {
+    try {
+      const params = new URLSearchParams(window.location.search)
+      if (params.get('mode') === 'report') {
+        setScanMode('report')
+        scanModeRef.current = 'report'
+      }
+    } catch {}
+
     startScanner()
     loadAvailableCodes()
 
@@ -335,11 +353,66 @@ export default function UserScanPage() {
     }
   }, [loadAvailableCodes, startScanner, stopScanner])
 
+  const navigateToReport = useCallback(
+    async (opts: { location?: string; qr?: string; token?: string }) => {
+      if (autoResumeTimerRef.current) {
+        clearInterval(autoResumeTimerRef.current)
+        autoResumeTimerRef.current = null
+      }
+      await stopScanner()
+      const q = new URLSearchParams()
+      if (opts.location) q.set('location', opts.location)
+      if (opts.qr) q.set('qr', opts.qr)
+      if (opts.token) q.set('token', opts.token)
+      router.push(`/app/incidents?${q.toString()}`)
+    },
+    [router, stopScanner]
+  )
+
+  const resolveAndNavigateToReport = async (rawToken: string) => {
+    const clean = extractCleanQrToken(rawToken)
+    if (!clean) {
+      setScanError('Unrecognized QR code format')
+      setScanning(false)
+      return
+    }
+
+    try {
+      const res = await fetch(`/api/scan/public-info?token=${encodeURIComponent(clean)}`, {
+        cache: 'no-store',
+      })
+      const data = await res.json()
+      if (!res.ok || !data.success || !data.checkpoint) {
+        setScanError(data.message || 'Checkpoint QR code not found in directory')
+        setScanning(false)
+        return
+      }
+
+      if (typeof navigator !== 'undefined' && navigator.vibrate) {
+        navigator.vibrate([100, 50, 100])
+      }
+      toast.success(`Opening report form for ${data.checkpoint.location_name}`)
+      await navigateToReport({
+        location: data.checkpoint.location_name,
+        qr: data.checkpoint.name,
+        token: data.checkpoint.token,
+      })
+    } catch (err: any) {
+      setScanError(err?.message || 'Network error resolving checkpoint')
+      setScanning(false)
+    }
+  }
+
   // Process scanned QR Token
   const processScanToken = async (qrTokenRaw: string) => {
     setScanning(true)
     setScanError(null)
     setScanResult(null)
+
+    if (scanModeRef.current === 'report') {
+      await resolveAndNavigateToReport(qrTokenRaw)
+      return
+    }
 
     // Get logged in user from localStorage
     const saved = localStorage.getItem('muve_user')
@@ -427,7 +500,10 @@ export default function UserScanPage() {
         return
       }
 
-      setScanResult(json.scan)
+      setScanResult({
+        ...json.scan,
+        token: json.scan.token || extractCleanQrToken(qrTokenRaw),
+      })
       playScanBeep(true)
       if (typeof navigator !== 'undefined' && navigator.vibrate) {
         navigator.vibrate([100, 50, 100])
@@ -502,8 +578,14 @@ export default function UserScanPage() {
           <ArrowLeft className="w-5 h-5" />
         </Link>
         <div className="text-center flex-1 min-w-0">
-          <h2 className="text-lg font-black text-slate-900 tracking-tight truncate">Scan QR Code</h2>
-          <p className="text-[11px] text-slate-500 font-medium truncate">Position code inside viewfinder</p>
+          <h2 className="text-lg font-black text-slate-900 tracking-tight truncate">
+            {scanMode === 'report' ? 'Scan QR to Report' : 'Scan QR Code'}
+          </h2>
+          <p className="text-[11px] text-slate-500 font-medium truncate">
+            {scanMode === 'report'
+              ? 'Scan any printed sticker to file an incident'
+              : 'Position code inside viewfinder'}
+          </p>
         </div>
         <button
           type="button"
@@ -520,15 +602,45 @@ export default function UserScanPage() {
         </button>
       </div>
 
+      {/* Scan Mode Toggle: Patrol Scan vs Report Issue */}
+      <div className="grid grid-cols-2 gap-1.5 bg-slate-200/80 p-1 rounded-2xl">
+        <button
+          type="button"
+          onClick={() => setScanMode('patrol')}
+          className={`py-2 px-3 rounded-xl text-xs font-extrabold flex items-center justify-center gap-1.5 transition cursor-pointer ${
+            scanMode === 'patrol'
+              ? 'bg-white text-slate-900 shadow-xs'
+              : 'text-slate-600 hover:text-slate-900'
+          }`}
+        >
+          <ShieldCheck className="w-4 h-4 text-emerald-600" />
+          <span>Patrol Scan</span>
+        </button>
+        <button
+          type="button"
+          onClick={() => setScanMode('report')}
+          className={`py-2 px-3 rounded-xl text-xs font-extrabold flex items-center justify-center gap-1.5 transition cursor-pointer ${
+            scanMode === 'report'
+              ? 'bg-rose-600 text-white shadow-xs'
+              : 'text-slate-600 hover:text-slate-900'
+          }`}
+        >
+          <ShieldAlert className={`w-4 h-4 ${scanMode === 'report' ? 'text-white' : 'text-rose-500'}`} />
+          <span>Report Issue</span>
+        </button>
+      </div>
+
       {/* VIEWPORT CAMERA / VIEWFINDER CONTAINER */}
       {/* Note: #qr-reader stays permanently in the DOM so React never loses the node! */}
       <div className="relative">
         <div
-          className={`card overflow-hidden bg-black p-2 rounded-2xl min-h-[320px] sm:min-h-[360px] flex items-center justify-center relative shadow-xl border-2 ${
+          className={`card overflow-hidden bg-black p-2 rounded-2xl min-h-[360px] sm:min-h-[400px] flex items-center justify-center relative shadow-xl border-2 ${
             scanResult
               ? 'border-emerald-500'
               : scanError
               ? 'border-red-500'
+              : scanMode === 'report'
+              ? 'border-rose-500'
               : 'border-slate-800'
           }`}
         >
@@ -606,7 +718,7 @@ export default function UserScanPage() {
 
           {/* SUCCESS RESULT OVERLAY */}
           {scanResult && (
-            <div className="absolute inset-0 bg-slate-950/85 backdrop-blur-md text-white rounded-2xl p-5 flex flex-col justify-between text-center z-20 animate-scale-in">
+            <div className="absolute inset-0 bg-slate-950/90 backdrop-blur-md text-white rounded-2xl p-4 sm:p-5 flex flex-col justify-between text-center z-20 animate-scale-in overflow-y-auto">
               <div className="flex items-center justify-between">
                 <span className="inline-flex items-center gap-1 text-[11px] font-bold uppercase tracking-wider text-emerald-400 bg-emerald-950/80 border border-emerald-500/30 px-2.5 py-1 rounded-full">
                   <CheckCircle2 className="w-3.5 h-3.5 text-emerald-400" />
@@ -622,31 +734,31 @@ export default function UserScanPage() {
                 </button>
               </div>
 
-              <div className="space-y-2 my-auto py-1">
-                <div className="w-14 h-14 rounded-2xl bg-emerald-500/20 border border-emerald-500/40 text-emerald-400 mx-auto flex items-center justify-center shadow-lg shadow-emerald-500/20">
-                  <CheckCircle2 className="w-8 h-8 text-emerald-400" />
+              <div className="space-y-2 my-auto py-2">
+                <div className="w-12 h-12 rounded-2xl bg-emerald-500/20 border border-emerald-500/40 text-emerald-400 mx-auto flex items-center justify-center shadow-lg shadow-emerald-500/20">
+                  <CheckCircle2 className="w-7 h-7 text-emerald-400" />
                 </div>
                 <div>
-                  <h3 className="text-xl font-black text-white tracking-tight">
+                  <h3 className="text-lg sm:text-xl font-black text-white tracking-tight">
                     {scanResult.qr}
                   </h3>
-                  <p className="text-emerald-300 text-sm font-bold mt-0.5">
+                  <p className="text-emerald-300 text-xs sm:text-sm font-bold mt-0.5">
                     {scanResult.location}
                   </p>
                 </div>
 
-                <div className="bg-white/10 backdrop-blur-md rounded-xl p-3 text-left space-y-1.5 text-xs border border-white/10 max-w-xs mx-auto w-full">
+                <div className="bg-white/10 backdrop-blur-md rounded-xl p-2.5 text-left space-y-1 text-xs border border-white/10 max-w-xs mx-auto w-full">
                   <div className="flex justify-between items-center text-slate-300">
                     <span>Officer</span>
                     <span className="font-semibold text-white">{scanResult.user}</span>
                   </div>
-                  <div className="flex justify-between items-center text-slate-300 border-t border-white/10 pt-1.5">
+                  <div className="flex justify-between items-center text-slate-300 border-t border-white/10 pt-1">
                     <span>Exact Time</span>
                     <span className="font-mono font-bold text-emerald-300">
                       {new Date(scanResult.timestamp).toLocaleTimeString([], { hour12: false })}
                     </span>
                   </div>
-                  <div className="flex justify-between items-center text-slate-300 border-t border-white/10 pt-1.5">
+                  <div className="flex justify-between items-center text-slate-300 border-t border-white/10 pt-1">
                     <span>Status</span>
                     <span className="font-bold text-emerald-400">✓ Saved in Database</span>
                   </div>
@@ -657,17 +769,31 @@ export default function UserScanPage() {
                 <button
                   type="button"
                   onClick={handleResetScan}
-                  className="w-full btn bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-black btn-lg shadow-xl shadow-emerald-500/25 active:scale-[0.98] transition flex items-center justify-center gap-2 rounded-xl text-base py-3"
+                  className="w-full btn bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-black shadow-xl shadow-emerald-500/25 active:scale-[0.98] transition flex items-center justify-center gap-2 rounded-xl text-sm py-2.5"
                 >
-                  <QrCode className="w-5 h-5 text-slate-950" />
+                  <QrCode className="w-4 h-4 text-slate-950" />
                   <span>
                     Scan Next Checkpoint {continuousMode && countdown > 0 ? `(${countdown}s)` : 'Now'}
                   </span>
                 </button>
-                <p className="text-[11px] text-slate-300">
+                <button
+                  type="button"
+                  onClick={() =>
+                    navigateToReport({
+                      location: scanResult.location,
+                      qr: scanResult.qr,
+                      token: scanResult.token,
+                    })
+                  }
+                  className="w-full py-2.5 px-4 rounded-xl bg-rose-600/90 hover:bg-rose-500 text-white font-extrabold text-xs flex items-center justify-center gap-1.5 border border-rose-400/50 transition active:scale-[0.98] cursor-pointer"
+                >
+                  <ShieldAlert className="w-4 h-4" />
+                  <span>Report Issue at This Location</span>
+                </button>
+                <p className="text-[10px] text-slate-300">
                   {continuousMode
-                    ? `Auto-readies in ${countdown}s — or tap above to scan next immediately`
-                    : 'Tap above to scan next checkpoint without leaving screen'}
+                    ? `Auto-readies in ${countdown}s — or tap Report Issue above`
+                    : 'Tap above to scan next or report an issue'}
                 </p>
               </div>
             </div>
@@ -675,7 +801,7 @@ export default function UserScanPage() {
 
           {/* REJECTED / ERROR RESULT OVERLAY */}
           {scanError && (
-            <div className="absolute inset-0 bg-slate-950/90 backdrop-blur-md text-white rounded-2xl p-5 flex flex-col justify-between text-center z-20 animate-scale-in">
+            <div className="absolute inset-0 bg-slate-950/92 backdrop-blur-md text-white rounded-2xl p-4 sm:p-5 flex flex-col justify-between text-center z-20 animate-scale-in overflow-y-auto">
               <div className="flex items-center justify-between">
                 <span className="inline-flex items-center gap-1 text-[11px] font-bold uppercase tracking-wider text-red-400 bg-red-950/80 border border-red-500/30 px-2.5 py-1 rounded-full">
                   <AlertTriangle className="w-3.5 h-3.5 text-red-400" />
@@ -692,11 +818,11 @@ export default function UserScanPage() {
               </div>
 
               <div className="my-auto space-y-3 py-2">
-                <div className="w-14 h-14 rounded-2xl bg-red-500/20 border border-red-500/40 text-red-400 mx-auto flex items-center justify-center shadow-lg shadow-red-500/20">
-                  <XCircle className="w-8 h-8 text-red-400" />
+                <div className="w-12 h-12 rounded-2xl bg-red-500/20 border border-red-500/40 text-red-400 mx-auto flex items-center justify-center shadow-lg shadow-red-500/20">
+                  <XCircle className="w-7 h-7 text-red-400" />
                 </div>
                 <div>
-                  <h3 className="text-xl font-black text-white tracking-tight">Scan Validation Failed</h3>
+                  <h3 className="text-lg sm:text-xl font-black text-white tracking-tight">Scan Validation Failed</h3>
                   <p className="text-red-300 text-xs max-w-xs mx-auto mt-1">{scanError}</p>
                 </div>
               </div>
@@ -705,11 +831,27 @@ export default function UserScanPage() {
                 <button
                   type="button"
                   onClick={handleResetScan}
-                  className="w-full btn bg-white text-slate-900 hover:bg-slate-100 font-black btn-lg shadow-xl active:scale-[0.98] transition flex items-center justify-center gap-2 rounded-xl text-sm py-3"
+                  className="w-full btn bg-white text-slate-900 hover:bg-slate-100 font-black shadow-xl active:scale-[0.98] transition flex items-center justify-center gap-2 rounded-xl text-sm py-2.5"
                 >
                   <RotateCcw className="w-4 h-4 text-slate-700" />
                   <span>Scan Next QR Point</span>
                 </button>
+                {lastScannedTokenRef.current && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      const tok = lastScannedTokenRef.current
+                      if (tok) {
+                        setScanning(true)
+                        resolveAndNavigateToReport(tok)
+                      }
+                    }}
+                    className="w-full py-2.5 px-4 rounded-xl bg-rose-600/90 hover:bg-rose-500 text-white font-extrabold text-xs flex items-center justify-center gap-1.5 border border-rose-400/50 transition cursor-pointer"
+                  >
+                    <ShieldAlert className="w-4 h-4" />
+                    <span>Report Issue at This QR Instead</span>
+                  </button>
+                )}
                 <p className="text-[11px] text-slate-400">
                   Camera is ready — position code inside the viewfinder
                 </p>

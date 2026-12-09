@@ -21,9 +21,11 @@ import {
   Trash2,
   RefreshCw,
   ShieldAlert,
+  QrCode,
 } from 'lucide-react'
 import { toast } from 'sonner'
 import { IncidentCategory, IncidentSeverity, IncidentRow } from '@/types/database'
+import { extractCleanQrToken } from '@/lib/qr-token'
 
 const CATEGORIES: { id: IncidentCategory; label: string; icon: React.ComponentType<any>; color: string }[] = [
   { id: 'security', label: 'Security / Trespass', icon: Lock, color: 'text-rose-500 bg-rose-50 border-rose-200' },
@@ -57,6 +59,7 @@ export default function GuardIncidentsPage() {
   const [gpsCoords, setGpsCoords] = useState<{ lat: number; lng: number } | null>(null)
   const [gpsLoading, setGpsLoading] = useState(false)
   const [submitting, setSubmitting] = useState(false)
+  const [linkedQrCheckpoint, setLinkedQrCheckpoint] = useState<string | null>(null)
 
   // History State
   const [history, setHistory] = useState<IncidentRow[]>([])
@@ -74,6 +77,31 @@ export default function GuardIncidentsPage() {
       } catch (e) {}
     }
     setUser(currentUsr)
+
+    // Pre-fill checkpoint location if navigated from QR scanner
+    try {
+      const params = new URLSearchParams(window.location.search)
+      const locParam = params.get('location')?.trim()
+      const tokenParam = params.get('token')?.trim()
+
+      if (locParam) {
+        setLocationName(locParam)
+        setLinkedQrCheckpoint(locParam)
+      } else if (tokenParam) {
+        const clean = extractCleanQrToken(tokenParam)
+        if (clean) {
+          fetch(`/api/scan/public-info?token=${encodeURIComponent(clean)}`, { cache: 'no-store' })
+            .then((r) => r.json())
+            .then((data) => {
+              if (data.success && data.checkpoint?.location_name) {
+                setLocationName(data.checkpoint.location_name)
+                setLinkedQrCheckpoint(data.checkpoint.location_name)
+              }
+            })
+            .catch(() => {})
+        }
+      }
+    } catch {}
 
     // Auto-fetch GPS on load
     fetchGpsLocation()
@@ -204,6 +232,7 @@ export default function GuardIncidentsPage() {
         setTitle('')
         setDescription('')
         setLocationName('')
+        setLinkedQrCheckpoint(null)
         setPhotoData(null)
         setActiveTab('history')
         fetchIncidentHistory(user?.id)
@@ -338,26 +367,46 @@ export default function GuardIncidentsPage() {
             </div>
 
             <div>
-              <div className="flex items-center justify-between mb-1">
+              <div className="flex items-center justify-between gap-2 mb-1">
                 <label className="text-xs font-black text-slate-700 uppercase tracking-wider">
                   Location / Checkpoint <span className="text-rose-500">*</span>
                 </label>
-                <button
-                  type="button"
-                  onClick={fetchGpsLocation}
-                  className="text-[10px] font-bold text-blue-600 hover:underline flex items-center gap-1"
-                >
-                  <MapPin className="w-3 h-3" />
-                  {gpsLoading ? 'Locating...' : gpsCoords ? 'GPS Attached' : 'Auto GPS'}
-                </button>
+                <div className="flex items-center gap-2.5">
+                  <Link
+                    href="/app/scan?mode=report"
+                    className="text-[10px] font-extrabold text-rose-600 hover:underline flex items-center gap-1"
+                  >
+                    <QrCode className="w-3 h-3" />
+                    <span>Scan QR</span>
+                  </Link>
+                  <button
+                    type="button"
+                    onClick={fetchGpsLocation}
+                    className="text-[10px] font-bold text-blue-600 hover:underline flex items-center gap-1"
+                  >
+                    <MapPin className="w-3 h-3" />
+                    {gpsLoading ? 'Locating...' : gpsCoords ? 'GPS Attached' : 'Auto GPS'}
+                  </button>
+                </div>
               </div>
               <input
                 type="text"
                 value={locationName}
-                onChange={(e) => setLocationName(e.target.value)}
+                onChange={(e) => {
+                  setLocationName(e.target.value)
+                  if (linkedQrCheckpoint && e.target.value !== linkedQrCheckpoint) {
+                    setLinkedQrCheckpoint(null)
+                  }
+                }}
                 placeholder="e.g. Warehouse Rear Gate, 2nd Floor Lobby"
                 className="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 bg-slate-50 text-sm font-semibold text-slate-900 focus:outline-none focus:ring-2 focus:ring-rose-500"
               />
+              {linkedQrCheckpoint && (
+                <p className="mt-1 text-[10px] font-bold text-emerald-600 flex items-center gap-1">
+                  <CheckCircle2 className="w-3 h-3" />
+                  <span>Checkpoint auto-filled from scanned QR code</span>
+                </p>
+              )}
             </div>
 
             <div>

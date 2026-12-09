@@ -47,7 +47,7 @@ export async function POST(req: NextRequest) {
           await sendPushToAllStaff({
             title: '✅ Lock Screen Alerts Active!',
             body: 'You will now receive instant audible and lock-screen alerts whenever a visitor reports an issue.',
-            url: '/app/tasks',
+            url: '/app/home',
             tag: 'muve-test-welcome',
           })
         } catch (e) {}

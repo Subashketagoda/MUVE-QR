@@ -117,7 +117,7 @@ export async function POST(req: NextRequest) {
         await sendPushToAllStaff({
           title,
           body: message,
-          url: '/app/tasks',
+          url: '/app/incidents',
           tag: `muve-notif-${createdNotification.id}`,
           category: type.toUpperCase(),
           priority: type === 'alert' ? 'high' : 'medium',

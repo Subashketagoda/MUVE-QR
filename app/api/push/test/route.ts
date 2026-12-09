@@ -8,7 +8,7 @@ export async function POST() {
     const result = await sendPushToAllStaff({
       title: '🚨 TEST REPORT: 01st Floor - Ladies Washroom',
       body: 'Visitor reported: Water leakage near sink (HIGH PRIORITY) — Lock Screen Push Test',
-      url: '/app/tasks',
+      url: '/app/incidents',
       tag: `muve-test-${Date.now()}`,
       category: 'MAINTENANCE',
       priority: 'high',

@@ -119,19 +119,22 @@ async function persistIncidents(incidents: IncidentRow[]) {
 /**
  * Creates and broadcasts a new incident report.
  */
-export async function createIncident(data: {
-  title: string
-  category: IncidentCategory
-  severity: IncidentSeverity
-  location_name: string
-  description: string
-  photo_url?: string | null
-  reported_by_id: string
-  reported_by_name: string
-  reported_by_phone?: string | null
-  latitude?: number | null
-  longitude?: number | null
-}): Promise<IncidentRow> {
+export async function createIncident(
+  data: {
+    title: string
+    category: IncidentCategory
+    severity: IncidentSeverity
+    location_name: string
+    description: string
+    photo_url?: string | null
+    reported_by_id: string
+    reported_by_name: string
+    reported_by_phone?: string | null
+    latitude?: number | null
+    longitude?: number | null
+  },
+  options?: { skipNotifications?: boolean }
+): Promise<IncidentRow> {
   const current = await getAllIncidents()
   const newIncident: IncidentRow = {
     id: `inc_${Date.now()}_${Math.random().toString(36).substring(2, 7)}`,
@@ -157,34 +160,36 @@ export async function createIncident(data: {
   const updated = [newIncident, ...current]
   await persistIncidents(updated)
 
-  // Also log into Supabase notifications table for instant system-wide admin notice
-  try {
-    await fetch(`${SUPABASE_URL}/rest/v1/notifications`, {
-      method: 'POST',
-      headers: HEADERS,
-      body: JSON.stringify({
-        type: 'alert',
-        title: `🚨 ${newIncident.severity.toUpperCase()} INCIDENT: ${newIncident.title}`,
-        message: `Reported by ${newIncident.reported_by_name} at ${newIncident.location_name}: ${newIncident.description}`,
-        is_read: false,
-        created_at: new Date().toISOString(),
-      }),
-    })
-  } catch (e) {
-    console.warn('[IncidentsStore] Failed to insert into notifications table:', e)
-  }
+  if (!options?.skipNotifications) {
+    // Also log into Supabase notifications table for instant system-wide admin notice
+    try {
+      await fetch(`${SUPABASE_URL}/rest/v1/notifications`, {
+        method: 'POST',
+        headers: HEADERS,
+        body: JSON.stringify({
+          type: 'alert',
+          title: `🚨 ${newIncident.severity.toUpperCase()} INCIDENT: ${newIncident.title}`,
+          message: `Reported by ${newIncident.reported_by_name} at ${newIncident.location_name}: ${newIncident.description}`,
+          is_read: false,
+          created_at: new Date().toISOString(),
+        }),
+      })
+    } catch (e) {
+      console.warn('[IncidentsStore] Failed to insert into notifications table:', e)
+    }
 
-  // Dispatch Web Push notification to admin/staff devices
-  try {
-    await sendPushToAllStaff({
-      title: `🚨 ${newIncident.severity.toUpperCase()} INCIDENT: ${newIncident.title}`,
-      body: `📍 ${newIncident.location_name} • Reported by ${newIncident.reported_by_name}`,
-      url: `/admin/incidents`,
-      priority: newIncident.severity === 'critical' ? 'high' : 'normal',
-      tag: `incident-${newIncident.id}`,
-    })
-  } catch (e) {
-    console.warn('[IncidentsStore] Web push dispatch error:', e)
+    // Dispatch Web Push notification to admin/staff devices
+    try {
+      await sendPushToAllStaff({
+        title: `🚨 ${newIncident.severity.toUpperCase()} INCIDENT: ${newIncident.title}`,
+        body: `📍 ${newIncident.location_name} • Reported by ${newIncident.reported_by_name}`,
+        url: `/admin/incidents`,
+        priority: newIncident.severity === 'critical' ? 'high' : 'normal',
+        tag: `incident-${newIncident.id}`,
+      })
+    } catch (e) {
+      console.warn('[IncidentsStore] Web push dispatch error:', e)
+    }
   }
 
   return newIncident
