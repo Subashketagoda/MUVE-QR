@@ -53,6 +53,16 @@ import {
   ResponsiveContainer,
 } from 'recharts'
 
+type TvSlideId = 'leaderboard' | 'analytics' | 'heatmap' | 'staff' | 'feed'
+
+const TV_SLIDE_META: Array<{ id: TvSlideId; label: string; title: string }> = [
+  { id: 'leaderboard', label: 'Leaderboard', title: 'Top 8 & Staff Standings' },
+  { id: 'analytics', label: 'Charts', title: 'Activity Rhythm & Zone Health' },
+  { id: 'heatmap', label: 'Heatmap', title: 'Live Checkpoint Coverage Matrix' },
+  { id: 'staff', label: 'Staff Report', title: 'Staff Comparison & Awards' },
+  { id: 'feed', label: 'Timeline', title: 'Live Patrol Activity Timeline' },
+]
+
 export default function AdminPerformancePage() {
   const [loading, setLoading] = useState(true)
   const [timeframe, setTimeframe] = useState<'today' | '7d' | '30d' | 'all'>('today')
@@ -71,9 +81,16 @@ export default function AdminPerformancePage() {
   // TV Mode customizable wallboard options
   const [showTvOptions, setShowTvOptions] = useState(true)
   const [tvRowLimit, setTvRowLimit] = useState<5 | 8 | 10 | 'all'>(8)
-  const [tvViewSection, setTvViewSection] = useState<'all' | 'leaderboard' | 'analytics'>('all')
+  const [tvViewSection, setTvViewSection] = useState<'all' | TvSlideId>('all')
   const [tvAutoRotate, setTvAutoRotate] = useState(false)
   const [tvAutoRotateMs, setTvAutoRotateMs] = useState<10000 | 15000 | 30000>(15000)
+  const [tvCycleSlides, setTvCycleSlides] = useState<TvSlideId[]>([
+    'leaderboard',
+    'analytics',
+    'heatmap',
+    'staff',
+    'feed',
+  ])
   const [tvSortBy, setTvSortBy] = useState<'scans' | 'coverage' | 'score'>('scans')
   const [tvShowPodium, setTvShowPodium] = useState(true)
   const [tvShowTelemetry, setTvShowTelemetry] = useState(true)
@@ -284,17 +301,25 @@ export default function AdminPerformancePage() {
     }
   }, [timeframe, soundEnabled, isTvMode, tvRefreshMs])
 
-  // 5. TV Mode Auto-Cycle between Leaderboard & Analytics views
+  // 5. TV Mode Auto-Cycle across selected report slides
   useEffect(() => {
     if (!isTvMode || !tvAutoRotate) return
-    if (tvViewSection === 'all') {
-      setTvViewSection('leaderboard')
+    const slides: TvSlideId[] =
+      tvCycleSlides.length > 0
+        ? tvCycleSlides
+        : ['leaderboard', 'analytics', 'heatmap', 'staff', 'feed']
+    if (tvViewSection === 'all' || !slides.includes(tvViewSection)) {
+      setTvViewSection(slides[0])
     }
     const rotateTimer = setInterval(() => {
-      setTvViewSection((prev) => (prev === 'leaderboard' ? 'analytics' : 'leaderboard'))
+      setTvViewSection((prev) => {
+        const idx = slides.indexOf(prev as TvSlideId)
+        if (idx === -1) return slides[0]
+        return slides[(idx + 1) % slides.length]
+      })
     }, tvAutoRotateMs)
     return () => clearInterval(rotateTimer)
-  }, [isTvMode, tvAutoRotate, tvAutoRotateMs])
+  }, [isTvMode, tvAutoRotate, tvAutoRotateMs, tvCycleSlides, tvViewSection])
 
   // 6. Load persisted TV preferences + support ?tv=1 auto-launch
   useEffect(() => {
@@ -307,6 +332,9 @@ export default function AdminPerformancePage() {
         if (saved.tvViewSection) setTvViewSection(saved.tvViewSection)
         if (typeof saved.tvAutoRotate === 'boolean') setTvAutoRotate(saved.tvAutoRotate)
         if (saved.tvAutoRotateMs) setTvAutoRotateMs(saved.tvAutoRotateMs)
+        if (Array.isArray(saved.tvCycleSlides) && saved.tvCycleSlides.length > 0) {
+          setTvCycleSlides(saved.tvCycleSlides)
+        }
         if (saved.tvSortBy) setTvSortBy(saved.tvSortBy)
         if (typeof saved.tvShowPodium === 'boolean') setTvShowPodium(saved.tvShowPodium)
         if (typeof saved.tvShowTelemetry === 'boolean') setTvShowTelemetry(saved.tvShowTelemetry)
@@ -340,6 +368,7 @@ export default function AdminPerformancePage() {
           tvViewSection,
           tvAutoRotate,
           tvAutoRotateMs,
+          tvCycleSlides,
           tvSortBy,
           tvShowPodium,
           tvShowTelemetry,
@@ -361,6 +390,7 @@ export default function AdminPerformancePage() {
     tvViewSection,
     tvAutoRotate,
     tvAutoRotateMs,
+    tvCycleSlides,
     tvSortBy,
     tvShowPodium,
     tvShowTelemetry,
@@ -405,11 +435,23 @@ export default function AdminPerformancePage() {
     }
   }, [isTvMode, tvKeepAwake])
 
+  const toggleCycleSlide = (slideId: TvSlideId) => {
+    setTvCycleSlides((prev) => {
+      if (prev.includes(slideId)) {
+        if (prev.length <= 1) return prev
+        return prev.filter((id) => id !== slideId)
+      }
+      const order: TvSlideId[] = ['leaderboard', 'analytics', 'heatmap', 'staff', 'feed']
+      return order.filter((id) => prev.includes(id) || id === slideId)
+    })
+  }
+
   const resetTvOptions = () => {
     setTvRowLimit(8)
     setTvViewSection('all')
     setTvAutoRotate(false)
     setTvAutoRotateMs(15000)
+    setTvCycleSlides(['leaderboard', 'analytics', 'heatmap', 'staff', 'feed'])
     setTvSortBy('scans')
     setTvShowPodium(true)
     setTvShowTelemetry(true)
@@ -535,6 +577,9 @@ export default function AdminPerformancePage() {
     : sortedOfficers
   const showLeaderboardSection = !isTvMode || tvViewSection === 'all' || tvViewSection === 'leaderboard'
   const showAnalyticsSection = !isTvMode || tvViewSection === 'all' || tvViewSection === 'analytics'
+  const showHeatmapSection = isTvMode && tvViewSection === 'heatmap'
+  const showStaffReportSection = isTvMode && tvViewSection === 'staff'
+  const showTimelineSection = isTvMode && tvViewSection === 'feed'
   const top8Source = isTvMode && tvHideInactive ? tvFilteredOfficers : sortedOfficers
   const top8Slots = Array.from(
     { length: isTvMode && tvHideInactive ? Math.min(8, top8Source.length) : 8 },
@@ -550,6 +595,48 @@ export default function AdminPerformancePage() {
       .slice(0, 8)
   }, [officers])
   const neglectedCheckpoints = perfData?.neglectedCheckpoints || []
+  const checkpointStats = perfData?.checkpointStats || []
+  const checkpointCounts = useMemo(() => {
+    let optimal = 0
+    let moderate = 0
+    let unvisited = 0
+    checkpointStats.forEach((c: any) => {
+      if (c.visits >= 3) optimal++
+      else if (c.visits > 0) moderate++
+      else unvisited++
+    })
+    return { optimal, moderate, unvisited }
+  }, [checkpointStats])
+
+  const staffAwards = useMemo(() => {
+    const active = officers.filter((o: any) => o.total_scans > 0)
+    const mostScans = active.length > 0 ? active[0] : null
+    const bestCoverage =
+      active.length > 0
+        ? [...active].sort(
+            (a: any, b: any) =>
+              b.distinct_checkpoints - a.distinct_checkpoints || b.total_scans - a.total_scans
+          )[0]
+        : null
+    const withPace = active.filter((o: any) => o.avg_pace_minutes && o.avg_pace_minutes > 0)
+    const fastestPace =
+      withPace.length > 0
+        ? [...withPace].sort((a: any, b: any) => a.avg_pace_minutes - b.avg_pace_minutes)[0]
+        : null
+    return { mostScans, bestCoverage, fastestPace }
+  }, [officers])
+
+  const top8ChartData = useMemo(() => {
+    return sortedOfficers.slice(0, 8).map((o: any) => ({
+      name: (o.full_name || 'Officer').split(' ')[0],
+      fullName: o.full_name || 'Officer',
+      scans: o.total_scans || 0,
+      checkpoints: o.distinct_checkpoints || 0,
+      coverage: o.coverage_pct || 0,
+    }))
+  }, [sortedOfficers])
+
+  const timelineScans = perfData?.recentScans || []
   const dailyTargetPct =
     tvDailyTarget > 0 ? Math.min(100, Math.round((kpis.totalScans / tvDailyTarget) * 100)) : 0
 
@@ -814,14 +901,17 @@ export default function AdminPerformancePage() {
             </div>
 
             {/* Layout View */}
-            <div className="flex items-center gap-2">
+            <div className="flex flex-wrap items-center gap-2">
               <span className="text-[11px] font-black uppercase tracking-wider text-slate-400">Screen</span>
-              <div className="bg-slate-900 p-1 rounded-xl border border-slate-800 flex items-center gap-1">
+              <div className="bg-slate-900 p-1 rounded-xl border border-slate-800 flex flex-wrap items-center gap-1">
                 {(
                   [
                     { id: 'all', label: 'All', icon: LayoutGrid },
                     { id: 'leaderboard', label: 'Leaderboard', icon: Trophy },
                     { id: 'analytics', label: 'Charts', icon: BarChart3 },
+                    { id: 'heatmap', label: 'Heatmap', icon: Layers },
+                    { id: 'staff', label: 'Staff', icon: Users },
+                    { id: 'feed', label: 'Timeline', icon: Radio },
                   ] as const
                 ).map((view) => {
                   const Icon = view.icon
@@ -848,7 +938,7 @@ export default function AdminPerformancePage() {
                       ? 'bg-emerald-500/20 text-emerald-300 border border-emerald-500/40 font-black'
                       : 'text-slate-400 hover:text-white hover:bg-slate-800'
                     }`}
-                  title="Auto-rotate Leaderboard and Charts"
+                  title="Auto-rotate selected report slides"
                 >
                   {tvAutoRotate ? <Pause className="w-3.5 h-3.5" /> : <Play className="w-3.5 h-3.5" />}
                   <span>Auto-Cycle</span>
@@ -870,6 +960,30 @@ export default function AdminPerformancePage() {
                   </div>
                 )}
               </div>
+
+              {tvAutoRotate && (
+                <div className="bg-slate-900 p-1 rounded-xl border border-slate-800 flex flex-wrap items-center gap-1">
+                  <span className="text-[10px] font-black uppercase tracking-wider text-slate-500 px-1.5">
+                    Slides:
+                  </span>
+                  {TV_SLIDE_META.map((slide) => {
+                    const included = tvCycleSlides.includes(slide.id)
+                    return (
+                      <button
+                        key={`cycle-${slide.id}`}
+                        onClick={() => toggleCycleSlide(slide.id)}
+                        className={`px-2 py-0.5 text-[11px] font-bold rounded-md transition-all cursor-pointer ${included
+                            ? 'bg-[#D4FC04]/20 text-[#D4FC04] border border-[#D4FC04]/40'
+                            : 'text-slate-500 hover:text-slate-300'
+                          }`}
+                        title={`Include ${slide.label} in Auto-Cycle`}
+                      >
+                        {slide.label}
+                      </button>
+                    )
+                  })}
+                </div>
+              )}
             </div>
 
             {/* Density / Text Scale */}
@@ -1153,6 +1267,42 @@ export default function AdminPerformancePage() {
               {cp.location_name}
             </span>
           ))}
+        </div>
+      )}
+
+      {/* ============================================================
+          TV AUTO-CYCLE SLIDE INDICATOR BAR
+          ============================================================ */}
+      {isTvMode && tvAutoRotate && (
+        <div className="bg-[#0A1628]/90 border border-slate-800 rounded-2xl px-4 py-2.5 flex flex-wrap items-center justify-between gap-3">
+          <div className="flex items-center gap-2.5">
+            <span className="px-2.5 py-1 rounded-lg bg-emerald-500/15 border border-emerald-500/30 text-emerald-300 text-[11px] font-black uppercase tracking-wider">
+              AUTO-CYCLE · {tvAutoRotateMs / 1000}S
+            </span>
+            <span className="text-xs sm:text-sm font-black text-white">
+              {TV_SLIDE_META.find((s) => s.id === tvViewSection)?.title || 'Live Wallboard'}
+            </span>
+          </div>
+          <div className="flex flex-wrap items-center gap-1.5">
+            {tvCycleSlides.map((slideId, sIdx) => {
+              const meta = TV_SLIDE_META.find((m) => m.id === slideId)
+              const active = tvViewSection === slideId
+              return (
+                <button
+                  key={slideId}
+                  onClick={() => setTvViewSection(slideId)}
+                  className={`px-2.5 py-1 rounded-lg text-[11px] font-bold transition-all cursor-pointer flex items-center gap-1.5 ${
+                    active
+                      ? 'bg-[#D4FC04] text-slate-950 font-black shadow-sm'
+                      : 'bg-slate-900 text-slate-400 hover:text-white border border-slate-800'
+                  }`}
+                >
+                  <span>{sIdx + 1}.</span>
+                  <span>{meta?.label}</span>
+                </button>
+              )
+            })}
+          </div>
         </div>
       )}
 
@@ -1794,6 +1944,323 @@ export default function AdminPerformancePage() {
         </div>
       </div>
       </>
+      )}
+
+      {/* ============================================================
+          SECTION 4 (TV SLIDE): LIVE CHECKPOINT HEATMAP GRID
+          ============================================================ */}
+      {showHeatmapSection && (
+        <div className="bg-[#0A1628] border border-slate-800 rounded-3xl p-6 shadow-2xl space-y-5">
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b border-slate-800 pb-4">
+            <div className="flex items-center gap-3">
+              <div className="p-2.5 rounded-xl bg-emerald-500/20 border border-emerald-500/30 text-emerald-400">
+                <Layers className="w-5 h-5" />
+              </div>
+              <div>
+                <h2 className="text-xl lg:text-2xl font-black text-white tracking-tight">
+                  LIVE CHECKPOINT COVERAGE MATRIX
+                </h2>
+                <p className="text-xs text-slate-400">
+                  Real-time visit intensity across all {checkpointStats.length || kpis.totalCheckpoints} QR checkpoints ({timeframe.toUpperCase()})
+                </p>
+              </div>
+            </div>
+
+            <div className="flex flex-wrap items-center gap-2.5">
+              <span className="px-3 py-1.5 rounded-xl bg-emerald-500/15 border border-emerald-500/40 text-emerald-300 text-xs font-black tabular-nums">
+                Optimal (3+): {checkpointCounts.optimal}
+              </span>
+              <span className="px-3 py-1.5 rounded-xl bg-blue-500/15 border border-blue-500/40 text-blue-300 text-xs font-black tabular-nums">
+                Moderate (1–2): {checkpointCounts.moderate}
+              </span>
+              <span className="px-3 py-1.5 rounded-xl bg-rose-500/15 border border-rose-500/40 text-rose-300 text-xs font-black tabular-nums">
+                Unvisited (0): {checkpointCounts.unvisited}
+              </span>
+            </div>
+          </div>
+
+          {checkpointStats.length > 0 ? (
+            <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-6 gap-3">
+              {checkpointStats.map((cp: any) => {
+                const isOptimal = cp.visits >= 3
+                const isModerate = cp.visits > 0 && cp.visits < 3
+                const tileClass = isOptimal
+                  ? 'bg-emerald-500/10 border-emerald-500/40 hover:border-emerald-400'
+                  : isModerate
+                  ? 'bg-blue-500/10 border-blue-500/40 hover:border-blue-400'
+                  : 'bg-rose-950/30 border-rose-500/30 hover:border-rose-400'
+                const badgeClass = isOptimal
+                  ? 'bg-emerald-500/20 text-emerald-300'
+                  : isModerate
+                  ? 'bg-blue-500/20 text-blue-300'
+                  : 'bg-rose-500/20 text-rose-300'
+
+                return (
+                  <div
+                    key={cp.id}
+                    className={`rounded-2xl border p-3.5 flex flex-col justify-between gap-2 transition-all ${tileClass}`}
+                  >
+                    <div className="flex items-center justify-between gap-2">
+                      <span className={`px-2 py-0.5 rounded-md text-[10px] font-black uppercase ${badgeClass}`}>
+                        {cp.status}
+                      </span>
+                      <span className="text-lg font-black text-white tabular-nums">{cp.visits}</span>
+                    </div>
+                    <div>
+                      <p className="text-xs font-black text-white truncate" title={cp.location_name}>
+                        {cp.location_name}
+                      </p>
+                      <p className="text-[10px] font-mono text-slate-400 mt-0.5 truncate">
+                        {cp.last_scanned_at
+                          ? `Last ${new Date(cp.last_scanned_at).toLocaleTimeString([], {
+                              hour: '2-digit',
+                              minute: '2-digit',
+                            })}`
+                          : 'Awaiting scan'}
+                      </p>
+                    </div>
+                  </div>
+                )
+              })}
+            </div>
+          ) : (
+            <div className="py-12 text-center text-slate-400 text-sm font-bold">
+              No checkpoint data available
+            </div>
+          )}
+        </div>
+      )}
+
+      {/* ============================================================
+          SECTION 5 (TV SLIDE): STAFF COMPARISON & PATROL AWARDS
+          ============================================================ */}
+      {showStaffReportSection && (
+        <div className="space-y-6">
+          {/* 3 Patrol Spotlight Award Cards */}
+          <div className="grid grid-cols-1 md:grid-cols-3 gap-5">
+            {/* Award 1: Most Scans Leader */}
+            <div className="bg-gradient-to-br from-[#0F2040] to-[#0A1628] border-2 border-[#D4FC04]/70 rounded-3xl p-6 shadow-2xl">
+              <div className="flex items-center justify-between mb-3">
+                <span className="px-3 py-1 rounded-xl bg-[#D4FC04] text-slate-950 text-xs font-black uppercase tracking-wider flex items-center gap-1.5">
+                  <Crown className="w-3.5 h-3.5" />
+                  Most Scans Leader
+                </span>
+                <Zap className="w-5 h-5 text-[#D4FC04]" />
+              </div>
+              {staffAwards.mostScans ? (
+                <>
+                  <h3 className="text-2xl font-black text-white truncate">
+                    {staffAwards.mostScans.full_name}
+                  </h3>
+                  <p className="text-4xl font-black text-[#D4FC04] tabular-nums mt-3">
+                    {staffAwards.mostScans.total_scans}
+                    <span className="text-xs text-slate-400 font-bold uppercase ml-2">Verified Scans</span>
+                  </p>
+                  <p className="text-xs text-slate-300 mt-2">
+                    {staffAwards.mostScans.distinct_checkpoints} checkpoints covered ({staffAwards.mostScans.coverage_pct}%)
+                  </p>
+                </>
+              ) : (
+                <p className="text-sm text-slate-400 py-4">Awaiting patrol activity</p>
+              )}
+            </div>
+
+            {/* Award 2: Best Perimeter Coverage */}
+            <div className="bg-gradient-to-br from-slate-900 to-[#0A1628] border border-blue-500/40 rounded-3xl p-6 shadow-xl">
+              <div className="flex items-center justify-between mb-3">
+                <span className="px-3 py-1 rounded-xl bg-blue-500/20 border border-blue-500/40 text-blue-300 text-xs font-black uppercase tracking-wider flex items-center gap-1.5">
+                  <ShieldCheck className="w-3.5 h-3.5" />
+                  Best Coverage
+                </span>
+                <MapPin className="w-5 h-5 text-blue-400" />
+              </div>
+              {staffAwards.bestCoverage ? (
+                <>
+                  <h3 className="text-2xl font-black text-white truncate">
+                    {staffAwards.bestCoverage.full_name}
+                  </h3>
+                  <p className="text-4xl font-black text-blue-400 tabular-nums mt-3">
+                    {staffAwards.bestCoverage.coverage_pct}%
+                    <span className="text-xs text-slate-400 font-bold uppercase ml-2">
+                      ({staffAwards.bestCoverage.distinct_checkpoints}/{kpis.totalCheckpoints} pts)
+                    </span>
+                  </p>
+                  <p className="text-xs text-slate-300 mt-2">
+                    {staffAwards.bestCoverage.total_scans} total scans completed
+                  </p>
+                </>
+              ) : (
+                <p className="text-sm text-slate-400 py-4">Awaiting patrol activity</p>
+              )}
+            </div>
+
+            {/* Award 3: Fastest Patrol Pace */}
+            <div className="bg-gradient-to-br from-slate-900 to-[#0A1628] border border-emerald-500/40 rounded-3xl p-6 shadow-xl">
+              <div className="flex items-center justify-between mb-3">
+                <span className="px-3 py-1 rounded-xl bg-emerald-500/20 border border-emerald-500/40 text-emerald-300 text-xs font-black uppercase tracking-wider flex items-center gap-1.5">
+                  <TrendingUp className="w-3.5 h-3.5" />
+                  Fastest Pace
+                </span>
+                <Clock className="w-5 h-5 text-emerald-400" />
+              </div>
+              {staffAwards.fastestPace ? (
+                <>
+                  <h3 className="text-2xl font-black text-white truncate">
+                    {staffAwards.fastestPace.full_name}
+                  </h3>
+                  <p className="text-4xl font-black text-emerald-400 tabular-nums mt-3">
+                    {staffAwards.fastestPace.avg_pace_minutes}m
+                    <span className="text-xs text-slate-400 font-bold uppercase ml-2">avg / checkpoint</span>
+                  </p>
+                  <p className="text-xs text-slate-300 mt-2">
+                    {staffAwards.fastestPace.total_scans} scans · {staffAwards.fastestPace.coverage_pct}% coverage
+                  </p>
+                </>
+              ) : (
+                <p className="text-sm text-slate-400 py-4">Need 2+ sequential scans for pace</p>
+              )}
+            </div>
+          </div>
+
+          {/* Top 8 Staff Comparison Bar Chart */}
+          <div className="bg-[#0A1628] border border-slate-800 rounded-3xl p-6 shadow-2xl">
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 mb-5">
+              <div>
+                <h3 className="text-lg lg:text-xl font-black text-white flex items-center gap-2">
+                  <BarChart3 className="w-5 h-5 text-[#D4FC04]" />
+                  TOP 8 STAFF PERFORMANCE COMPARISON
+                </h3>
+                <p className="text-xs text-slate-400">
+                  Total Scans vs Unique Checkpoints Covered per staff member
+                </p>
+              </div>
+              <div className="flex items-center gap-4 text-xs font-bold">
+                <span className="flex items-center gap-1.5 text-[#D4FC04]">
+                  <span className="w-3 h-3 rounded-sm bg-[#D4FC04]" />
+                  Total Scans
+                </span>
+                <span className="flex items-center gap-1.5 text-blue-400">
+                  <span className="w-3 h-3 rounded-sm bg-blue-500" />
+                  Unique Checkpoints
+                </span>
+              </div>
+            </div>
+
+            <div className="h-80 w-full">
+              {top8ChartData.length > 0 ? (
+                <ResponsiveContainer width="100%" height="100%">
+                  <BarChart data={top8ChartData} margin={{ top: 10, right: 20, left: 0, bottom: 5 }}>
+                    <CartesianGrid strokeDasharray="3 3" stroke="#1e293b" vertical={false} />
+                    <XAxis dataKey="name" stroke="#94a3b8" fontSize={12} tickLine={false} />
+                    <YAxis stroke="#94a3b8" fontSize={12} tickLine={false} allowDecimals={false} />
+                    <Tooltip
+                      contentStyle={{
+                        backgroundColor: '#050D1A',
+                        borderRadius: '12px',
+                        color: '#fff',
+                        border: '1px solid #1e293b',
+                        fontSize: '12px',
+                      }}
+                    />
+                    <Bar dataKey="scans" name="Total Scans" fill="#D4FC04" radius={[6, 6, 0, 0]} />
+                    <Bar dataKey="checkpoints" name="Unique Checkpoints" fill="#3b82f6" radius={[6, 6, 0, 0]} />
+                  </BarChart>
+                </ResponsiveContainer>
+              ) : (
+                <div className="h-full flex items-center justify-center text-slate-400 text-sm">
+                  No staff comparison data yet
+                </div>
+              )}
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* ============================================================
+          SECTION 6 (TV SLIDE): LIVE PATROL ACTIVITY TIMELINE
+          ============================================================ */}
+      {showTimelineSection && (
+        <div className="bg-[#0A1628] border border-slate-800 rounded-3xl p-6 shadow-2xl space-y-5">
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-slate-800 pb-4">
+            <div className="flex items-center gap-3">
+              <div className="p-2.5 rounded-xl bg-blue-600 text-white shadow-md">
+                <Radio className="w-5 h-5" />
+              </div>
+              <div>
+                <h2 className="text-xl lg:text-2xl font-black text-white tracking-tight">
+                  LIVE PATROL ACTIVITY TIMELINE
+                </h2>
+                <p className="text-xs text-slate-400">
+                  Latest {timelineScans.length} real-time QR checkpoint verifications ({timeframe.toUpperCase()})
+                </p>
+              </div>
+            </div>
+            <span className="flex items-center gap-2 px-3 py-1 rounded-full bg-emerald-500/15 border border-emerald-500/30 text-emerald-300 text-xs font-black">
+              <span className="w-2 h-2 rounded-full bg-emerald-400 animate-ping" />
+              STREAMING LIVE
+            </span>
+          </div>
+
+          {timelineScans.length > 0 ? (
+            <div className="grid grid-cols-1 lg:grid-cols-2 gap-3.5">
+              {timelineScans.slice(0, 12).map((scan: any, idx: number) => {
+                const isSuccess = scan.status === 'success'
+                return (
+                  <div
+                    key={scan.id || `timeline-${idx}`}
+                    className={`rounded-2xl border p-4 flex items-center justify-between gap-4 transition-all ${
+                      idx === 0
+                        ? 'bg-[#0F2040] border-[#D4FC04]/60 shadow-lg'
+                        : 'bg-slate-900/80 border-slate-800'
+                    }`}
+                  >
+                    <div className="flex items-center gap-3.5 min-w-0">
+                      <div
+                        className={`w-10 h-10 rounded-2xl flex items-center justify-center font-black text-sm flex-shrink-0 ${
+                          idx === 0 ? 'bg-[#D4FC04] text-slate-950' : 'bg-blue-600 text-white'
+                        }`}
+                      >
+                        {(scan.user_name || 'OF').slice(0, 2).toUpperCase()}
+                      </div>
+                      <div className="min-w-0">
+                        <p className="text-sm lg:text-base font-black text-white truncate">
+                          {scan.user_name}
+                        </p>
+                        <p className="text-xs text-slate-300 flex items-center gap-1.5 truncate mt-0.5">
+                          <MapPin className="w-3.5 h-3.5 text-[#D4FC04] flex-shrink-0" />
+                          <span className="truncate">{scan.location_name}</span>
+                        </p>
+                      </div>
+                    </div>
+
+                    <div className="text-right flex-shrink-0">
+                      <span
+                        className={`inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[10px] font-black uppercase ${
+                          isSuccess
+                            ? 'bg-emerald-500/20 text-emerald-300 border border-emerald-500/40'
+                            : 'bg-rose-500/20 text-rose-300 border border-rose-500/40'
+                        }`}
+                      >
+                        {isSuccess ? 'VERIFIED' : scan.status}
+                      </span>
+                      <p className="text-xs font-mono text-slate-400 mt-1 tabular-nums">
+                        {new Date(scan.scanned_at).toLocaleTimeString([], {
+                          hour: '2-digit',
+                          minute: '2-digit',
+                          second: '2-digit',
+                        })}
+                      </p>
+                    </div>
+                  </div>
+                )
+              })}
+            </div>
+          ) : (
+            <div className="py-12 text-center text-slate-400 text-sm font-bold">
+              No patrol scan activity recorded for {timeframe}
+            </div>
+          )}
+        </div>
       )}
     </div>
   )

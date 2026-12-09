@@ -286,6 +286,24 @@ export async function GET(req: NextRequest) {
       })
     }
 
+    const userNameById: Record<string, string> = {}
+    allUsers.forEach((u) => {
+      userNameById[u.id] = u.full_name || u.email || 'Officer'
+    })
+
+    const recentScans = [...filteredScans]
+      .sort((a, b) => new Date(b.scanned_at).getTime() - new Date(a.scanned_at).getTime())
+      .slice(0, 20)
+      .map((s) => ({
+        id: s.id,
+        user_id: s.user_id,
+        user_name: (s as any).user_name || (s.user_id ? userNameById[s.user_id] : undefined) || 'Officer',
+        location_name: s.location_name || s.qr_name || 'Checkpoint',
+        qr_token: s.qr_token || '',
+        status: s.status || 'success',
+        scanned_at: s.scanned_at,
+      }))
+
     return NextResponse.json({
       success: true,
       timeframe,
@@ -306,6 +324,7 @@ export async function GET(req: NextRequest) {
       neglectedCheckpoints,
       floorDistribution,
       trendData,
+      recentScans,
     })
   } catch (err: any) {
     return NextResponse.json({ success: false, message: err.message }, { status: 500 })
