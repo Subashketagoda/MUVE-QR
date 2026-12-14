@@ -91,10 +91,23 @@ export default function AdminIncidentsPage() {
   useEffect(() => {
     fetchIncidents(true)
     const interval = setInterval(() => {
+      if (typeof document !== 'undefined' && document.hidden) return
       fetchIncidents(false)
-    }, 4000)
+    }, 20000)
 
-    return () => clearInterval(interval)
+    const onVisibility = () => {
+      if (!document.hidden) fetchIncidents(false)
+    }
+    if (typeof document !== 'undefined') {
+      document.addEventListener('visibilitychange', onVisibility)
+    }
+
+    return () => {
+      clearInterval(interval)
+      if (typeof document !== 'undefined') {
+        document.removeEventListener('visibilitychange', onVisibility)
+      }
+    }
   }, [soundEnabled])
 
   const handleUpdateStatus = async () => {

@@ -290,19 +290,30 @@ export default function AdminPerformancePage() {
         .subscribe()
     } catch (e) { }
 
-    // C. Continuous live background polling to guarantee 100% TV reliability
-    const activePollMs = isTvMode ? tvRefreshMs : 3000
+    // C. Continuous live background polling fallback (paused when tab is hidden; Realtime handles instant updates)
+    const activePollMs = isTvMode ? tvRefreshMs : 30000
     const interval =
       activePollMs > 0
         ? setInterval(() => {
+            if (typeof document !== 'undefined' && document.hidden) return
             fetchPerformance(false)
           }, activePollMs)
         : null
+
+    const onVisibility = () => {
+      if (!document.hidden) fetchPerformance(false)
+    }
+    if (typeof document !== 'undefined') {
+      document.addEventListener('visibilitychange', onVisibility)
+    }
 
     return () => {
       if (bc) bc.close()
       if (channel) supabase.removeChannel(channel)
       if (interval) clearInterval(interval)
+      if (typeof document !== 'undefined') {
+        document.removeEventListener('visibilitychange', onVisibility)
+      }
     }
   }, [timeframe, soundEnabled, isTvMode, tvRefreshMs])
 

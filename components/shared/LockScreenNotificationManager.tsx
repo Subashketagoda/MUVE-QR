@@ -365,9 +365,10 @@ export function LockScreenNotificationManager() {
         .subscribe()
     } catch (e) {}
 
-    // Polling fallback to ensure zero missed notifications
+    // Polling fallback to ensure zero missed notifications (paused when tab is hidden)
     const RECENT_THRESHOLD_MS = 30 * 1000 // 30 seconds — seed only older ones
-    const pollInterval = setInterval(async () => {
+    const runNotificationPoll = async () => {
+      if (typeof document !== 'undefined' && document.hidden) return
       try {
         const res = await fetch(`/api/notifications?t=${Date.now()}`, { cache: 'no-store' })
         const json = await res.json()
@@ -402,7 +403,18 @@ export function LockScreenNotificationManager() {
           }
         }
       } catch (e) {}
-    }, 3500)
+    }
+
+    const pollInterval = setInterval(runNotificationPoll, 30000)
+
+    const onVisibilityChange = () => {
+      if (!document.hidden) {
+        runNotificationPoll()
+      }
+    }
+    if (typeof document !== 'undefined') {
+      document.addEventListener('visibilitychange', onVisibilityChange)
+    }
 
     // BroadcastChannel cross-tab listener
     let bc: BroadcastChannel | null = null
@@ -426,13 +438,14 @@ export function LockScreenNotificationManager() {
       window.addEventListener('muve-trigger-alert-popup', onCustomAlert)
     }
 
-    // Periodic patrol check according to office shift rules (every 45s)
+    // Periodic patrol check according to office shift rules (every 2 min, paused when hidden)
     const patrolInterval = setInterval(async () => {
+      if (typeof document !== 'undefined' && document.hidden) return
       try {
         const currentId = getCurrentUserId()
         await fetch(`/api/patrol/dispatch?userId=${currentId}`, { method: 'POST', cache: 'no-store' })
       } catch (e) {}
-    }, 45000)
+    }, 120000)
 
     // Trigger immediate check on mount (after 3s)
     const initialPatrolTimer = setTimeout(async () => {
@@ -446,6 +459,9 @@ export function LockScreenNotificationManager() {
       clearInterval(pollInterval)
       clearInterval(patrolInterval)
       clearTimeout(initialPatrolTimer)
+      if (typeof document !== 'undefined') {
+        document.removeEventListener('visibilitychange', onVisibilityChange)
+      }
       if (channel) supabase.removeChannel(channel)
       if (bc) bc.close()
       if (typeof window !== 'undefined') {

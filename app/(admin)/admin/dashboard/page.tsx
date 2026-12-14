@@ -71,13 +71,24 @@ export default function AdminDashboardPage() {
     } catch (e) {}
 
     const interval = setInterval(() => {
+      if (typeof document !== 'undefined' && document.hidden) return
       fetchAnalytics()
-    }, 3000)
+    }, 30000)
+
+    const onVisibility = () => {
+      if (!document.hidden) fetchAnalytics()
+    }
+    if (typeof document !== 'undefined') {
+      document.addEventListener('visibilitychange', onVisibility)
+    }
 
     return () => {
       if (bc) bc.close()
       if (channel) supabase.removeChannel(channel)
       clearInterval(interval)
+      if (typeof document !== 'undefined') {
+        document.removeEventListener('visibilitychange', onVisibility)
+      }
     }
   }, [])
 

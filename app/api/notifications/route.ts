@@ -13,9 +13,9 @@ export async function GET(req: NextRequest) {
     if (isSupabaseConfigured) {
       const { data, error } = await (supabaseAdmin as any)
         .from('notifications')
-        .select('*')
+        .select('id, title, message, type, is_read, created_at, scan_id')
         .order('created_at', { ascending: false })
-        .limit(50)
+        .limit(20)
 
       if (error) throw error
       return NextResponse.json({ success: true, notifications: data })

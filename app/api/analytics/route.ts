@@ -45,8 +45,9 @@ export async function GET(req: NextRequest) {
 
       const { data: scans } = await supabaseAdmin
         .from('scan_logs')
-        .select('*')
+        .select('id, user_id, qr_name, scanned_at')
         .order('scanned_at', { ascending: false })
+        .limit(2000)
 
       allScans = scans || []
     } else {

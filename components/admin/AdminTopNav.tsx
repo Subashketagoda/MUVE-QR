@@ -167,14 +167,25 @@ export const AdminTopNav: React.FC<AdminTopNavProps> = ({ onMenuClick }) => {
       )
       .subscribe()
 
-    // 4-second Polling fallback (ensures notifications work even if Realtime is not active)
+    // 30-second Polling fallback (paused when tab is hidden; Realtime handles instant updates)
     const interval = setInterval(() => {
+      if (typeof document !== 'undefined' && document.hidden) return
       fetchNotifications(false)
-    }, 4000)
+    }, 30000)
+
+    const onVisibility = () => {
+      if (!document.hidden) fetchNotifications(false)
+    }
+    if (typeof document !== 'undefined') {
+      document.addEventListener('visibilitychange', onVisibility)
+    }
 
     return () => {
       supabase.removeChannel(channel)
       clearInterval(interval)
+      if (typeof document !== 'undefined') {
+        document.removeEventListener('visibilitychange', onVisibility)
+      }
     }
   }, [soundEnabled])
 

@@ -41,14 +41,25 @@ export default function LiveScansPage() {
       } catch (e) {}
     }
 
-    // Always poll every 3 seconds to guarantee updates even if Supabase Realtime is inactive
+    // Poll every 15 seconds as fallback (paused when tab is hidden; Realtime handles instant updates)
     const interval = setInterval(() => {
+      if (typeof document !== 'undefined' && document.hidden) return
       fetchScans(false)
-    }, 3000)
+    }, 15000)
+
+    const onVisibility = () => {
+      if (!document.hidden) fetchScans(false)
+    }
+    if (typeof document !== 'undefined') {
+      document.addEventListener('visibilitychange', onVisibility)
+    }
 
     return () => {
       if (channel) supabase.removeChannel(channel)
       clearInterval(interval)
+      if (typeof document !== 'undefined') {
+        document.removeEventListener('visibilitychange', onVisibility)
+      }
     }
   }, [soundEnabled])
 
