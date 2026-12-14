@@ -41,8 +41,31 @@ export default function UserHomePage() {
   const [isHoldingSos, setIsHoldingSos] = useState(false)
   const [sosHoldProgress, setSosHoldProgress] = useState(0)
   const [holdSecondsLeft, setHoldSecondsLeft] = useState(5)
+  const [countdownSeconds, setCountdownSeconds] = useState<number | null>(null)
   const holdIntervalRef = useRef<any>(null)
   const holdStartRef = useRef<number>(0)
+
+  // 10-minute countdown from the user's most recent scan
+  useEffect(() => {
+    const PATROL_INTERVAL_MS = 10 * 60 * 1000
+    const updateCountdown = () => {
+      if (!lastScan?.scanned_at) {
+        setCountdownSeconds(null)
+        return
+      }
+      const lastMs = new Date(lastScan.scanned_at).getTime()
+      if (Number.isNaN(lastMs)) {
+        setCountdownSeconds(null)
+        return
+      }
+      const remaining = Math.max(0, Math.ceil((lastMs + PATROL_INTERVAL_MS - Date.now()) / 1000))
+      setCountdownSeconds(remaining)
+    }
+
+    updateCountdown()
+    const timer = setInterval(updateCountdown, 1000)
+    return () => clearInterval(timer)
+  }, [lastScan])
 
   useEffect(() => {
     // Read logged in user from localStorage
@@ -459,6 +482,86 @@ export default function UserHomePage() {
       </div>
 
       <div className="px-4 space-y-5">
+        {/* ============================================================ */}
+        {/* ⏱️ 10-MINUTE NEXT PATROL SCAN COUNTDOWN */}
+        {/* ============================================================ */}
+        {(() => {
+          const totalSec = 10 * 60
+          const isWaiting = countdownSeconds !== null && countdownSeconds > 0
+          const isDue = countdownSeconds === 0
+          const mins = countdownSeconds !== null ? Math.floor(countdownSeconds / 60) : 10
+          const secs = countdownSeconds !== null ? countdownSeconds % 60 : 0
+          const formatted = `${String(mins).padStart(2, '0')}:${String(secs).padStart(2, '0')}`
+          const elapsedPct =
+            countdownSeconds !== null
+              ? Math.min(100, Math.max(0, Math.round(((totalSec - countdownSeconds) / totalSec) * 100)))
+              : 0
+
+          return (
+            <div
+              className={`rounded-3xl p-4 border shadow-sm transition-colors ${
+                isDue
+                  ? 'bg-gradient-to-r from-amber-500/15 via-rose-500/10 to-amber-500/15 border-amber-400/70'
+                  : 'bg-white border-slate-200/90'
+              }`}
+            >
+              <div className="flex items-center justify-between gap-3">
+                <div className="flex items-center gap-3 min-w-0">
+                  <div
+                    className={`w-11 h-11 rounded-2xl flex items-center justify-center flex-shrink-0 ${
+                      isDue
+                        ? 'bg-amber-500 text-slate-950 animate-pulse'
+                        : isWaiting
+                        ? 'bg-blue-600 text-white'
+                        : 'bg-slate-100 text-slate-600'
+                    }`}
+                  >
+                    <Clock className="w-5 h-5" />
+                  </div>
+                  <div className="min-w-0">
+                    <p className="text-[10px] font-extrabold uppercase tracking-wider text-slate-500">
+                      Next Patrol Countdown (10 Min)
+                    </p>
+                    <p className="text-xs font-bold text-slate-900 truncate mt-0.5">
+                      {isDue
+                        ? 'Patrol Scan Due Now!'
+                        : isWaiting
+                        ? `Last: ${lastScan?.location_name || lastScan?.qr_name || 'Checkpoint'}`
+                        : 'Starts automatically after your scan'}
+                    </p>
+                  </div>
+                </div>
+
+                <div className="text-right flex-shrink-0">
+                  <span
+                    className={`font-mono text-2xl font-black tabular-nums tracking-tight ${
+                      isDue ? 'text-amber-600' : isWaiting ? 'text-blue-700' : 'text-slate-400'
+                    }`}
+                  >
+                    {formatted}
+                  </span>
+                  <p className="text-[10px] font-bold uppercase tracking-wider text-slate-400">
+                    {isDue ? 'Scan Ready' : isWaiting ? 'Remaining' : 'Standby'}
+                  </p>
+                </div>
+              </div>
+
+              {countdownSeconds !== null && (
+                <div className="mt-3 w-full h-2 bg-slate-100 rounded-full overflow-hidden">
+                  <div
+                    className={`h-full rounded-full transition-all duration-1000 ${
+                      isDue
+                        ? 'bg-amber-500'
+                        : 'bg-gradient-to-r from-blue-600 to-emerald-500'
+                    }`}
+                    style={{ width: `${Math.max(elapsedPct, isDue ? 100 : 4)}%` }}
+                  />
+                </div>
+              )}
+            </div>
+          )
+        })()}
+
         {/* ============================================================ */}
         {/* 📍 GIANT PROMINENT PENDING SCAN POINT HERO CARD */}
         {/* ============================================================ */}

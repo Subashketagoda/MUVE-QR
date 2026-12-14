@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { Inter } from "next/font/google";
 import "./globals.css";
 import { Toaster } from "sonner";
+import { UpdatePromptPopup } from "@/components/shared/UpdatePromptPopup";
 
 const inter = Inter({ subsets: ["latin"] });
 
@@ -50,6 +51,7 @@ export default function RootLayout({
         <meta name="apple-mobile-web-app-title" content="MUVE COLOMBO QR" />
       </head>
       <body className={inter.className}>
+        <UpdatePromptPopup />
         {children}
         <Toaster position="top-right" richColors />
       </body>
