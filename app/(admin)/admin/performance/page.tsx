@@ -178,6 +178,11 @@ export default function AdminPerformancePage() {
       const params = new URLSearchParams()
       params.set('timeframe', timeframe)
 
+      try {
+        const localTz = Intl.DateTimeFormat().resolvedOptions().timeZone
+        if (localTz) params.set('timezone', localTz)
+      } catch {}
+
       const res = await fetch(`/api/performance?${params.toString()}&t=${Date.now()}`, {
         cache: 'no-store',
       })
@@ -1221,7 +1226,7 @@ export default function AdminPerformancePage() {
           TV LIVE SCAN TICKER STRIP (Recent Activity Feed)
           ============================================================ */}
       {isTvMode && tvShowTicker && recentScanners.length > 0 && (
-        <div className="bg-slate-900/90 border border-slate-800 rounded-2xl px-4 py-2.5 flex items-center gap-3 overflow-x-auto">
+        <div className="bg-slate-900/90 border border-slate-800 rounded-2xl px-4 py-2.5 flex items-center gap-3 overflow-hidden">
           <span className="flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-emerald-500/15 border border-emerald-500/30 text-emerald-300 text-[10px] font-black uppercase tracking-wider flex-shrink-0">
             <span className="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-ping" />
             LIVE FEED

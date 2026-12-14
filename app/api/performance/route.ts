@@ -7,15 +7,84 @@ import { QRCodeRow, ScanLogRow, UserRow } from '@/types/database'
 export const dynamic = 'force-dynamic'
 export const revalidate = 0
 
+function getDateKeyInTz(date: Date, tz: string): string {
+  try {
+    return new Intl.DateTimeFormat('en-CA', {
+      timeZone: tz,
+      year: 'numeric',
+      month: '2-digit',
+      day: '2-digit',
+    }).format(date)
+  } catch {
+    return date.toISOString().split('T')[0]
+  }
+}
+
+function getHourInTz(date: Date, tz: string): number {
+  try {
+    const parts = new Intl.DateTimeFormat('en-GB', {
+      timeZone: tz,
+      hour: '2-digit',
+      hourCycle: 'h23',
+    }).formatToParts(date)
+    const hourPart = parts.find((p) => p.type === 'hour')?.value
+    const h = hourPart ? parseInt(hourPart, 10) : date.getHours()
+    return Number.isFinite(h) ? h % 24 : date.getHours()
+  } catch {
+    return date.getHours()
+  }
+}
+
+function getStartOfTodayInTz(now: Date, tz: string): Date {
+  try {
+    const dateKey = getDateKeyInTz(now, tz)
+    const [y, m, d] = dateKey.split('-').map(Number)
+    const utcGuess = Date.UTC(y, m - 1, d, 0, 0, 0)
+    const utcNow = new Date(now.toLocaleString('en-US', { timeZone: 'UTC' })).getTime()
+    const tzNow = new Date(now.toLocaleString('en-US', { timeZone: tz })).getTime()
+    const offsetMs = tzNow - utcNow
+    return new Date(utcGuess - offsetMs)
+  } catch {
+    return new Date(now.getFullYear(), now.getMonth(), now.getDate(), 0, 0, 0)
+  }
+}
+
 export async function GET(req: NextRequest) {
   try {
     const { searchParams } = new URL(req.url)
     const timeframe = searchParams.get('timeframe') || '7d' // 'today' | '7d' | '30d' | 'all'
     const filterUserId = searchParams.get('userId') || ''
+    const requestedTz = searchParams.get('timezone') || searchParams.get('tz') || ''
 
     const isSupabaseConfigured =
       !!process.env.NEXT_PUBLIC_SUPABASE_URL &&
       !process.env.NEXT_PUBLIC_SUPABASE_URL.includes('your-project-id')
+
+    let tz = requestedTz && requestedTz !== 'UTC' ? requestedTz : 'Asia/Colombo'
+    if (isSupabaseConfigured && !requestedTz) {
+      try {
+        const { data: tzRow } = await (supabaseAdmin as any)
+          .from('settings')
+          .select('value')
+          .eq('key', 'timezone')
+          .maybeSingle()
+        if (tzRow?.value && tzRow.value !== 'UTC') {
+          tz = tzRow.value
+        }
+      } catch {}
+    }
+
+    const now = new Date()
+    let startDate: Date
+    if (timeframe === 'today') {
+      startDate = getStartOfTodayInTz(now, tz)
+    } else if (timeframe === '7d') {
+      startDate = new Date(now.getTime() - 7 * 86400000)
+    } else if (timeframe === '30d') {
+      startDate = new Date(now.getTime() - 30 * 86400000)
+    } else {
+      startDate = new Date(0) // all time
+    }
 
     let allScans: ScanLogRow[] = []
     let allUsers: UserRow[] = []
@@ -36,18 +105,29 @@ export async function GET(req: NextRequest) {
         .order('full_name', { ascending: true })
       allUsers = (userData && userData.length > 0 ? userData : INITIAL_USERS) as UserRow[]
 
-      // 3. Fetch scans
-      let query = (supabaseAdmin as any)
-        .from('scan_logs')
-        .select('*')
-        .order('scanned_at', { ascending: false })
+      // 3. Fetch scans with pagination so >1,000 rows are never truncated
+      const PAGE_SIZE = 1000
+      let offset = 0
+      while (true) {
+        let query = (supabaseAdmin as any)
+          .from('scan_logs')
+          .select('*')
+          .order('scanned_at', { ascending: false })
+          .range(offset, offset + PAGE_SIZE - 1)
 
-      if (filterUserId) {
-        query = query.eq('user_id', filterUserId)
+        if (timeframe !== 'all') {
+          query = query.gte('scanned_at', startDate.toISOString())
+        }
+        if (filterUserId) {
+          query = query.eq('user_id', filterUserId)
+        }
+
+        const { data: pageData, error: pageErr } = await query
+        if (pageErr || !pageData || pageData.length === 0) break
+        allScans.push(...(pageData as ScanLogRow[]))
+        if (pageData.length < PAGE_SIZE) break
+        offset += PAGE_SIZE
       }
-
-      const { data: scanData } = await query
-      allScans = (scanData || []) as ScanLogRow[]
     } else {
       allQRCodes = (backupQRCodes || INITIAL_QR_CODES) as QRCodeRow[]
       allUsers = INITIAL_USERS
@@ -55,19 +135,6 @@ export async function GET(req: NextRequest) {
       if (filterUserId) {
         allScans = allScans.filter((s) => s.user_id === filterUserId)
       }
-    }
-
-    // Filter by timeframe
-    const now = new Date()
-    let startDate: Date
-    if (timeframe === 'today') {
-      startDate = new Date(now.getFullYear(), now.getMonth(), now.getDate(), 0, 0, 0)
-    } else if (timeframe === '7d') {
-      startDate = new Date(now.getTime() - 7 * 86400000)
-    } else if (timeframe === '30d') {
-      startDate = new Date(now.getTime() - 30 * 86400000)
-    } else {
-      startDate = new Date(0) // all time
     }
 
     const filteredScans = allScans.filter((s) => {
@@ -204,8 +271,8 @@ export async function GET(req: NextRequest) {
     const topCheckpoints = checkpointStats.slice(0, 7)
     const neglectedCheckpoints = checkpointStats.filter((c) => c.visits === 0).slice(0, 7)
 
-    // Floor-wise distribution
-    const floorMap: Record<string, { visits: number; totalPoints: number }> = {}
+    // Floor-wise distribution (coverage = distinct checkpoints inspected / total checkpoints on that floor)
+    const floorMap: Record<string, { visits: number; totalPoints: number; uniquePoints: Set<string> }> = {}
     allQRCodes.forEach((q) => {
       const floor = q.location_name.includes('-')
         ? q.location_name.split('-')[0].trim()
@@ -213,7 +280,7 @@ export async function GET(req: NextRequest) {
         ? q.location_name.split('/')[0].trim()
         : 'Main Area'
 
-      if (!floorMap[floor]) floorMap[floor] = { visits: 0, totalPoints: 0 }
+      if (!floorMap[floor]) floorMap[floor] = { visits: 0, totalPoints: 0, uniquePoints: new Set() }
       floorMap[floor].totalPoints++
     })
 
@@ -224,27 +291,31 @@ export async function GET(req: NextRequest) {
         ? s.location_name.split('/')[0].trim()
         : 'Main Area'
 
-      if (!floorMap[floor]) floorMap[floor] = { visits: 0, totalPoints: 0 }
+      if (!floorMap[floor]) floorMap[floor] = { visits: 0, totalPoints: 0, uniquePoints: new Set() }
       floorMap[floor].visits++
+      if (s.status === 'success') {
+        floorMap[floor].uniquePoints.add(s.qr_id || s.location_name)
+      }
     })
 
     const floorDistribution = Object.entries(floorMap).map(([floor, val]) => ({
       floor,
       visits: val.visits,
+      inspectedPoints: val.uniquePoints.size,
       totalPoints: val.totalPoints,
-      coveragePct: val.totalPoints > 0 ? Math.min(100, Math.round((val.visits / val.totalPoints) * 100)) : 0,
+      coveragePct: val.totalPoints > 0 ? Math.min(100, Math.round((val.uniquePoints.size / val.totalPoints) * 100)) : 0,
     })).slice(0, 8)
 
-    // Time-series Activity Trend
+    // Time-series Activity Trend (in local timezone)
     let trendData: { label: string; scans: number; success: number }[] = []
     if (timeframe === 'today') {
-      // Group by hours 00:00 to 23:00
+      // Group by hours 00:00 to 23:00 in local timezone
       const hourlyMap: Record<number, { scans: number; success: number }> = {}
       for (let h = 0; h < 24; h++) hourlyMap[h] = { scans: 0, success: 0 }
 
       filteredScans.forEach((s) => {
         const d = new Date(s.scanned_at)
-        const h = d.getHours()
+        const h = getHourInTz(d, tz)
         if (hourlyMap[h]) {
           hourlyMap[h].scans++
           if (s.status === 'success') hourlyMap[h].success++
@@ -257,18 +328,19 @@ export async function GET(req: NextRequest) {
         success: val.success,
       }))
     } else {
-      // Group by Days (last 7 or 30 days)
+      // Group by Days (last 7 or 30 days) in local timezone
       const dayCount = timeframe === '30d' ? 30 : 7
       const dayMap: Record<string, { scans: number; success: number }> = {}
 
       for (let i = dayCount - 1; i >= 0; i--) {
         const d = new Date(now.getTime() - i * 86400000)
-        const dateKey = d.toISOString().split('T')[0]
+        const dateKey = getDateKeyInTz(d, tz)
         dayMap[dateKey] = { scans: 0, success: 0 }
       }
 
       filteredScans.forEach((s) => {
-        const key = s.scanned_at.split('T')[0]
+        const d = new Date(s.scanned_at)
+        const key = getDateKeyInTz(d, tz)
         if (dayMap[key]) {
           dayMap[key].scans++
           if (s.status === 'success') dayMap[key].success++
@@ -276,8 +348,9 @@ export async function GET(req: NextRequest) {
       })
 
       trendData = Object.entries(dayMap).map(([key, val]) => {
-        const d = new Date(key)
-        const label = d.toLocaleDateString('en-GB', { day: '2-digit', month: 'short' })
+        const [y, m, day] = key.split('-').map(Number)
+        const d = new Date(Date.UTC(y, m - 1, day, 12, 0, 0))
+        const label = d.toLocaleDateString('en-GB', { day: '2-digit', month: 'short', timeZone: 'UTC' })
         return {
           label,
           scans: val.scans,
