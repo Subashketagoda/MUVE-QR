@@ -55,7 +55,6 @@ export default function GuardIncidentsPage() {
   const [severity, setSeverity] = useState<IncidentSeverity>('high')
   const [locationName, setLocationName] = useState('')
   const [description, setDescription] = useState('')
-  const [photoData, setPhotoData] = useState<string | null>(null)
   const [gpsCoords, setGpsCoords] = useState<{ lat: number; lng: number } | null>(null)
   const [gpsLoading, setGpsLoading] = useState(false)
   const [submitting, setSubmitting] = useState(false)
@@ -64,8 +63,6 @@ export default function GuardIncidentsPage() {
   // History State
   const [history, setHistory] = useState<IncidentRow[]>([])
   const [historyLoading, setHistoryLoading] = useState(false)
-
-  const fileInputRef = useRef<HTMLInputElement>(null)
 
   useEffect(() => {
     // Read logged in user
@@ -151,47 +148,6 @@ export default function GuardIncidentsPage() {
     }
   }
 
-  // Handle Photo selection & compression
-  const handlePhotoCapture = (e: React.ChangeEvent<HTMLInputElement>) => {
-    const file = e.target.files?.[0]
-    if (!file) return
-
-    const reader = new FileReader()
-    reader.onload = (event) => {
-      const img = new Image()
-      img.onload = () => {
-        const canvas = document.createElement('canvas')
-        const MAX_WIDTH = 900
-        const MAX_HEIGHT = 900
-        let width = img.width
-        let height = img.height
-
-        if (width > height) {
-          if (width > MAX_WIDTH) {
-            height *= MAX_WIDTH / width
-            width = MAX_WIDTH
-          }
-        } else {
-          if (height > MAX_HEIGHT) {
-            width *= MAX_HEIGHT / height
-            height = MAX_HEIGHT
-          }
-        }
-
-        canvas.width = width
-        canvas.height = height
-        const ctx = canvas.getContext('2d')
-        ctx?.drawImage(img, 0, 0, width, height)
-
-        const compressed = canvas.toDataURL('image/jpeg', 0.75)
-        setPhotoData(compressed)
-        toast.success('Photo attached successfully')
-      }
-      img.src = event.target?.result as string
-    }
-    reader.readAsDataURL(file)
-  }
-
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault()
 
@@ -216,7 +172,6 @@ export default function GuardIncidentsPage() {
         severity,
         location_name: locationName.trim(),
         description: description.trim(),
-        photo_url: photoData,
         reported_by_id: user?.id || 'usr_anonymous',
         reported_by_name: user?.full_name || 'Staff Officer',
         reported_by_phone: user?.phone || null,
@@ -240,7 +195,6 @@ export default function GuardIncidentsPage() {
         setDescription('')
         setLocationName('')
         setLinkedQrCheckpoint(null)
-        setPhotoData(null)
         setActiveTab('history')
         fetchIncidentHistory(user?.id)
       } else {
@@ -430,55 +384,6 @@ export default function GuardIncidentsPage() {
             </div>
           </div>
 
-          {/* Photo Attachment (Direct Mobile Camera) */}
-          <div className="bg-white rounded-3xl p-4 border border-slate-200 shadow-sm">
-            <div className="flex items-center justify-between mb-2">
-              <label className="text-xs font-black text-slate-700 uppercase tracking-wider">
-                4. Photo Evidence (Optional)
-              </label>
-              <span className="text-[10px] font-bold text-slate-400">Mobile Camera</span>
-            </div>
-
-            <input
-              ref={fileInputRef}
-              type="file"
-              accept="image/*"
-              capture="environment"
-              onChange={handlePhotoCapture}
-              className="hidden"
-            />
-
-            {photoData ? (
-              <div className="relative rounded-2xl overflow-hidden border border-slate-200 group">
-                <img src={photoData} alt="Incident Evidence" className="w-full h-44 object-cover" />
-                <button
-                  type="button"
-                  onClick={() => setPhotoData(null)}
-                  className="absolute top-2 right-2 p-2 rounded-xl bg-black/70 hover:bg-black text-white transition"
-                >
-                  <Trash2 className="w-4 h-4" />
-                </button>
-                <div className="absolute bottom-2 left-2 px-2.5 py-1 rounded-lg bg-emerald-600/90 text-white text-[10px] font-bold flex items-center gap-1">
-                  <CheckCircle2 className="w-3 h-3" /> Photo Attached
-                </div>
-              </div>
-            ) : (
-              <button
-                type="button"
-                onClick={() => fileInputRef.current?.click()}
-                className="w-full py-6 rounded-2xl border-2 border-dashed border-slate-200 bg-slate-50 hover:bg-slate-100 flex flex-col items-center justify-center gap-2 text-slate-500 transition active:scale-98"
-              >
-                <div className="w-12 h-12 rounded-full bg-rose-50 text-rose-600 flex items-center justify-center">
-                  <Camera className="w-6 h-6" />
-                </div>
-                <div className="text-center">
-                  <p className="text-xs font-bold text-slate-800">Tap to Take Live Photo</p>
-                  <p className="text-[10px] text-slate-400">Rear camera launches automatically</p>
-                </div>
-              </button>
-            )}
-          </div>
-
           {/* Submit Action */}
           <button
             type="submit"
@@ -576,16 +481,6 @@ export default function GuardIncidentsPage() {
                         Manager Action Note:
                       </span>
                       <p className="text-slate-600">{item.action_taken}</p>
-                    </div>
-                  )}
-
-                  {item.photo_url && (
-                    <div className="pt-1">
-                      <img
-                        src={item.photo_url}
-                        alt="Evidence"
-                        className="w-full h-32 rounded-xl object-cover border border-slate-200"
-                      />
                     </div>
                   )}
                 </div>

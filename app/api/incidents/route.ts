@@ -25,11 +25,16 @@ export async function GET(request: Request) {
       incidents = incidents.filter((i) => i.severity === severity)
     }
 
+    const sanitized = incidents.map(({ photo_url, ...rest }) => ({
+      ...rest,
+      photo_url: null,
+    }))
+
     return NextResponse.json({
       success: true,
-      incidents,
-      total: incidents.length,
-      unresolvedCount: incidents.filter((i) => i.status !== 'resolved' && i.status !== 'dismissed').length,
+      incidents: sanitized,
+      total: sanitized.length,
+      unresolvedCount: sanitized.filter((i) => i.status !== 'resolved' && i.status !== 'dismissed').length,
     })
   } catch (error: any) {
     console.error('Error fetching incidents:', error)

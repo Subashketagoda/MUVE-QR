@@ -46,9 +46,6 @@ export default function AdminIncidentsPage() {
   const [resolutionStatus, setResolutionStatus] = useState<IncidentStatus>('resolved')
   const [updating, setUpdating] = useState(false)
 
-  // Lightbox Photo Modal State
-  const [photoPreview, setPhotoPreview] = useState<string | null>(null)
-
   const latestIncidentIdRef = useRef<string | null>(null)
 
   // Web Audio API Emergency Siren/Beep for critical incidents
@@ -459,28 +456,8 @@ export default function AdminIncidentsPage() {
                     )}
                   </div>
 
-                  {/* Right Column: Photo Evidence & Action Button */}
-                  <div className="flex flex-row lg:flex-col items-center lg:items-end justify-between gap-3">
-                    {incident.photo_url ? (
-                      <button
-                        onClick={() => setPhotoPreview(incident.photo_url!)}
-                        className="relative rounded-2xl overflow-hidden border border-slate-700 hover:border-slate-500 transition group flex-shrink-0"
-                      >
-                        <img
-                          src={incident.photo_url}
-                          alt="Evidence"
-                          className="w-28 h-20 sm:w-36 sm:h-24 object-cover group-hover:scale-105 transition"
-                        />
-                        <div className="absolute inset-0 bg-black/40 opacity-0 group-hover:opacity-100 transition flex items-center justify-center text-white text-[10px] font-bold gap-1">
-                          <ExternalLink className="w-3.5 h-3.5" /> View Photo
-                        </div>
-                      </button>
-                    ) : (
-                      <div className="w-28 h-20 sm:w-36 sm:h-24 rounded-2xl bg-slate-950 border border-slate-800 flex flex-col items-center justify-center text-slate-600 text-[10px] font-bold">
-                        <span>No Photo</span>
-                      </div>
-                    )}
-
+                  {/* Right Column: Action Button */}
+                  <div className="flex flex-row lg:flex-col items-center lg:items-end justify-end gap-3">
                     <button
                       onClick={() => {
                         setSelectedIncident(incident)
@@ -572,28 +549,6 @@ export default function AdminIncidentsPage() {
                 Save Changes
               </button>
             </div>
-          </div>
-        </div>
-      )}
-
-      {/* Lightbox Photo Preview Modal */}
-      {photoPreview && (
-        <div
-          className="fixed inset-0 bg-black/85 backdrop-blur-md z-50 flex items-center justify-center p-4 cursor-pointer"
-          onClick={() => setPhotoPreview(null)}
-        >
-          <div className="relative max-w-3xl w-full max-h-[85vh] flex flex-col items-center">
-            <button
-              onClick={() => setPhotoPreview(null)}
-              className="absolute -top-10 right-0 p-2 text-white hover:text-slate-300"
-            >
-              <X className="w-6 h-6" />
-            </button>
-            <img
-              src={photoPreview}
-              alt="Incident Zoom Evidence"
-              className="max-h-[80vh] w-auto rounded-2xl shadow-2xl border border-white/10 object-contain"
-            />
           </div>
         </div>
       )}

@@ -143,7 +143,7 @@ export async function createIncident(
     severity: data.severity,
     location_name: data.location_name.trim(),
     description: data.description.trim(),
-    photo_url: data.photo_url || null,
+    photo_url: null,
     reported_by_id: data.reported_by_id,
     reported_by_name: data.reported_by_name,
     reported_by_phone: data.reported_by_phone || null,
