@@ -268,12 +268,15 @@ export const AdminTopNav: React.FC<AdminTopNavProps> = ({ onMenuClick }) => {
     }
   }
 
-  const handleLogout = () => {
+  const handleLogout = async () => {
+    try {
+      await fetch('/api/auth/logout', { method: 'POST' })
+    } catch (e) {}
     localStorage.removeItem('muve_user')
-    document.cookie = 'muve_session=; path=/; expires=Thu, 01 Jan 1970 00:00:01 GMT; SameSite=Lax'
+    document.cookie = 'muve_session=; path=/; max-age=0; expires=Thu, 01 Jan 1970 00:00:01 GMT; SameSite=Lax'
     sessionStorage.clear()
     toast.success('Logged out successfully')
-    window.location.href = '/login'
+    window.location.replace('/login')
   }
 
   return (

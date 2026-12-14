@@ -416,12 +416,17 @@ export default function UserScanPage() {
 
     // Get logged in user from localStorage
     const saved = localStorage.getItem('muve_user')
-    let userId = '00000000-0000-0000-0000-000000000002'
+    let userId = ''
     if (saved) {
       try {
         const parsed = JSON.parse(saved)
-        userId = (parsed.id === 'usr_user_001' || !parsed.id) ? '00000000-0000-0000-0000-000000000002' : parsed.id
+        userId = parsed.id === 'usr_user_001' ? '00000000-0000-0000-0000-000000000002' : (parsed.id || '')
       } catch (e) {}
+    }
+    if (!userId) {
+      setScanning(false)
+      window.location.replace('/login')
+      return
     }
 
     try {

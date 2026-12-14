@@ -1,10 +1,53 @@
 'use client'
 
-import React from 'react'
+import React, { useEffect, useState } from 'react'
 import { UserBottomNav } from '@/components/user/UserBottomNav'
 import { LockScreenNotificationManager } from '@/components/shared/LockScreenNotificationManager'
 
 export default function UserAppLayout({ children }: { children: React.ReactNode }) {
+  const [authorized, setAuthorized] = useState(false)
+
+  useEffect(() => {
+    const checkAuth = () => {
+      const saved = localStorage.getItem('muve_user')
+      if (!saved) {
+        window.location.replace('/login')
+        return
+      }
+      try {
+        const parsed = JSON.parse(saved)
+        if (!parsed?.id) {
+          localStorage.removeItem('muve_user')
+          window.location.replace('/login')
+          return
+        }
+        setAuthorized(true)
+      } catch {
+        localStorage.removeItem('muve_user')
+        window.location.replace('/login')
+      }
+    }
+
+    checkAuth()
+
+    const onStorage = (e: StorageEvent) => {
+      if (e.key === 'muve_user' && !e.newValue) {
+        setAuthorized(false)
+        window.location.replace('/login')
+      }
+    }
+    window.addEventListener('storage', onStorage)
+    return () => window.removeEventListener('storage', onStorage)
+  }, [])
+
+  if (!authorized) {
+    return (
+      <div className="min-h-screen min-h-dvh bg-[#072B3B] flex items-center justify-center">
+        <div className="w-8 h-8 border-2 border-[#D4FC04] border-t-transparent rounded-full animate-spin" />
+      </div>
+    )
+  }
+
   return (
     <div className="min-h-screen min-h-dvh bg-gradient-to-br from-slate-950 via-[#072B3B] to-slate-950 flex justify-center items-start lg:items-center lg:p-4 overflow-x-clip selection:bg-[#D4FC04] selection:text-black">
       {/* Ambient background lighting */}

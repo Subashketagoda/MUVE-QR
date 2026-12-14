@@ -11,14 +11,32 @@ export async function middleware(request: NextRequest) {
     return response
   }
 
+  const sessionCookie = request.cookies.get('muve_session')?.value
+  let cookieUser: any = null
+  if (sessionCookie) {
+    try {
+      cookieUser = JSON.parse(decodeURIComponent(sessionCookie))
+    } catch (e) {}
+  }
+
+  const publicRoutes = ['/login', '/scan', '/download', '/sw.js', '/manifest.json']
+  const isPublic = publicRoutes.some((r) => pathname.startsWith(r) || pathname === r) || pathname === '/'
+
   const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL || ''
   const isSupabaseConfigured =
     !!supabaseUrl &&
     !supabaseUrl.includes('your-project-id') &&
     !supabaseUrl.includes('placeholder')
 
-  // Demo mode fallback: if Supabase credentials are not connected, permit seamless client navigation
+  // Demo mode fallback: use muve_session cookie to protect /app and /admin routes
   if (!isSupabaseConfigured) {
+    if (!cookieUser && !isPublic) {
+      return NextResponse.redirect(new URL('/login', request.url))
+    }
+    if (cookieUser && pathname === '/login') {
+      const targetUrl = cookieUser?.role === 'admin' ? '/admin/dashboard' : '/app/home'
+      return NextResponse.redirect(new URL(targetUrl, request.url))
+    }
     return response
   }
 
@@ -47,18 +65,8 @@ export async function middleware(request: NextRequest) {
     user = data.user
   } catch (e) {}
 
-  const sessionCookie = request.cookies.get('muve_session')?.value
-  let sessionUser = user
-  if (!sessionUser && sessionCookie) {
-    try {
-      sessionUser = JSON.parse(decodeURIComponent(sessionCookie))
-    } catch (e) {}
-  }
-
+  const sessionUser: any = cookieUser || user
   const hasSession = !!sessionUser
-
-  const publicRoutes = ['/login', '/scan', '/download', '/app', '/sw.js', '/manifest.json']
-  const isPublic = publicRoutes.some((r) => pathname.startsWith(r) || pathname === r) || pathname === '/'
 
   if (!hasSession && !isPublic) {
     return NextResponse.redirect(new URL('/login', request.url))

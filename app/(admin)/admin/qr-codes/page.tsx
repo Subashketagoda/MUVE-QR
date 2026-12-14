@@ -120,6 +120,7 @@ export default function QRCodesPage() {
       longitude: '',
       geofence_radius: '',
     })
+    setIsModalOpen(true)
   }
 
   const handleOpenEditModal = (qr: QRCodeRow) => {

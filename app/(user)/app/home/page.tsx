@@ -47,7 +47,7 @@ export default function UserHomePage() {
   useEffect(() => {
     // Read logged in user from localStorage
     const saved = localStorage.getItem('muve_user')
-    let currentUsr = { id: '00000000-0000-0000-0000-000000000002', full_name: 'User 01', phone: '077 111 1111', role: 'user' }
+    let currentUsr: any = null
     if (saved) {
       try {
         const parsed = JSON.parse(saved)
@@ -55,8 +55,14 @@ export default function UserHomePage() {
           parsed.id = '00000000-0000-0000-0000-000000000002'
           localStorage.setItem('muve_user', JSON.stringify(parsed))
         }
-        currentUsr = parsed
+        if (parsed?.id) {
+          currentUsr = parsed
+        }
       } catch (e) {}
+    }
+    if (!currentUsr) {
+      window.location.replace('/login')
+      return
     }
     setUser(currentUsr)
     fetchUserScans(currentUsr.id)

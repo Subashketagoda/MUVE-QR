@@ -28,25 +28,25 @@ export default function UserProfilePage() {
     const saved = localStorage.getItem('muve_user')
     if (saved) {
       try {
-        setUser(JSON.parse(saved))
+        const parsed = JSON.parse(saved)
+        if (parsed?.id) {
+          setUser(parsed)
+          return
+        }
       } catch (e) {}
-    } else {
-      setUser({
-        id: '00000000-0000-0000-0000-000000000002',
-        full_name: 'User 01',
-        phone: '077 111 1111',
-        role: 'user',
-        status: 'active',
-      })
     }
+    window.location.replace('/login')
   }, [])
 
-  const handleLogout = () => {
+  const handleLogout = async () => {
+    try {
+      await fetch('/api/auth/logout', { method: 'POST' })
+    } catch (e) {}
     localStorage.removeItem('muve_user')
-    document.cookie = 'muve_session=; path=/; expires=Thu, 01 Jan 1970 00:00:01 GMT; SameSite=Lax'
+    document.cookie = 'muve_session=; path=/; max-age=0; expires=Thu, 01 Jan 1970 00:00:01 GMT; SameSite=Lax'
     sessionStorage.clear()
     toast.success('Logged out successfully')
-    window.location.href = '/login'
+    window.location.replace('/login')
   }
 
   const handleClearCache = () => {

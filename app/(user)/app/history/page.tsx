@@ -29,12 +29,17 @@ export default function UserHistoryPage() {
   const fetchHistory = async () => {
     setLoading(true)
     const saved = localStorage.getItem('muve_user')
-    let userId = '00000000-0000-0000-0000-000000000002'
+    let userId = ''
     if (saved) {
       try {
         const parsed = JSON.parse(saved)
-        userId = (parsed.id === 'usr_user_001' || !parsed.id) ? '00000000-0000-0000-0000-000000000002' : parsed.id
+        userId = parsed.id === 'usr_user_001' ? '00000000-0000-0000-0000-000000000002' : (parsed.id || '')
       } catch (e) {}
+    }
+    if (!userId) {
+      setLoading(false)
+      window.location.replace('/login')
+      return
     }
 
     let localList: any[] = []

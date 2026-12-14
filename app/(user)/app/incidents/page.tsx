@@ -70,11 +70,18 @@ export default function GuardIncidentsPage() {
   useEffect(() => {
     // Read logged in user
     const saved = localStorage.getItem('muve_user')
-    let currentUsr = { id: '00000000-0000-0000-0000-000000000002', full_name: 'User 01', phone: '077 111 1111' }
+    let currentUsr: any = null
     if (saved) {
       try {
-        currentUsr = JSON.parse(saved)
+        const parsed = JSON.parse(saved)
+        if (parsed?.id) {
+          currentUsr = parsed
+        }
       } catch (e) {}
+    }
+    if (!currentUsr) {
+      window.location.replace('/login')
+      return
     }
     setUser(currentUsr)
 
