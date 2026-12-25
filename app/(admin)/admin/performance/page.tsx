@@ -102,7 +102,7 @@ export default function AdminPerformancePage() {
   const [tvKeepAwake, setTvKeepAwake] = useState(true)
   const [tvKioskHideBar, setTvKioskHideBar] = useState(false)
   const [tvDensity, setTvDensity] = useState<'compact' | 'standard' | 'large'>('standard')
-  const [tvRefreshMs, setTvRefreshMs] = useState<3000 | 5000 | 10000 | 0>(3000)
+  const [tvRefreshMs, setTvRefreshMs] = useState<15000 | 30000 | 60000 | 0>(30000)
   const [tvHideInactive, setTvHideInactive] = useState(false)
 
   const [scanBanner, setScanBanner] = useState<{
@@ -361,7 +361,11 @@ export default function AdminPerformancePage() {
         if (saved.tvDailyTarget !== undefined) setTvDailyTarget(saved.tvDailyTarget)
         if (typeof saved.tvKeepAwake === 'boolean') setTvKeepAwake(saved.tvKeepAwake)
         if (saved.tvDensity) setTvDensity(saved.tvDensity)
-        if (saved.tvRefreshMs !== undefined) setTvRefreshMs(saved.tvRefreshMs)
+        if (saved.tvRefreshMs !== undefined) {
+          setTvRefreshMs(
+            [15000, 30000, 60000, 0].includes(saved.tvRefreshMs) ? saved.tvRefreshMs : 30000
+          )
+        }
         if (typeof saved.tvHideInactive === 'boolean') setTvHideInactive(saved.tvHideInactive)
       }
       const params = new URLSearchParams(window.location.search)
@@ -479,7 +483,7 @@ export default function AdminPerformancePage() {
     setTvKeepAwake(true)
     setTvKioskHideBar(false)
     setTvDensity('standard')
-    setTvRefreshMs(3000)
+    setTvRefreshMs(30000)
     setTvHideInactive(false)
     toast.success('TV display options reset to defaults')
   }
@@ -1033,9 +1037,9 @@ export default function AdminPerformancePage() {
               <div className="bg-slate-900 p-1 rounded-xl border border-slate-800 flex items-center gap-1">
                 {(
                   [
-                    { ms: 3000, label: '3s' },
-                    { ms: 5000, label: '5s' },
-                    { ms: 10000, label: '10s' },
+                    { ms: 15000, label: '15s' },
+                    { ms: 30000, label: '30s' },
+                    { ms: 60000, label: '60s' },
                     { ms: 0, label: 'Pause' },
                   ] as const
                 ).map((opt) => (

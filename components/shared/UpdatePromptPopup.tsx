@@ -40,7 +40,7 @@ export function UpdatePromptPopup() {
     } catch {}
 
     const initialTimer = setTimeout(checkForUpdate, 2000)
-    const interval = setInterval(checkForUpdate, 60000)
+    const interval = setInterval(checkForUpdate, 300000)
 
     const onVisibilityOrFocus = () => {
       if (!document.hidden) checkForUpdate()
